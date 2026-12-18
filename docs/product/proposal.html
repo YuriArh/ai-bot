@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Предложение: бот-память для рабочих чатов</title>
+<style>
+:root{
+  --bg:#f6f4ef; --surface:#ffffff; --ink:#1d2127; --muted:#5d6672; --line:#dcd8cf; --head:#efece5;
+  --accent:#1f6f8b; --accent-ink:#ffffff; --accent-soft:#e3f0f5;
+  --ok:#2f7d4f; --warn:#a8650c; --bad:#a63a32;
+  --s1:#1f6f8b; --s2:#a8650c; --s3:#6b5aa8; --s4:#8a8f98; --s5:#2f7d4f;
+  --tg-bg:#dfe7ee; --tg-in:#ffffff; --tg-bot:#eef6ff;
+  --r-sm:6px; --r-md:8px; --r-lg:14px;
+  --sp1:4px; --sp2:8px; --sp3:12px; --sp4:16px; --sp5:24px; --sp6:40px;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font)}
+main{max-width:1000px;margin:0 auto;padding:var(--sp6) var(--sp4) 96px}
+h1{font-size:30px;line-height:1.2;margin:0 0 var(--sp2)}
+h2{font-size:22px;margin:var(--sp6) 0 var(--sp3);padding-top:var(--sp4);border-top:1px solid var(--line)}
+h3{font-size:17px;margin:var(--sp5) 0 var(--sp2)}
+p{margin:var(--sp2) 0}
+.meta{color:var(--muted);font-size:14px}
+.tldr{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:var(--r-md);padding:var(--sp4);margin:var(--sp4) 0}
+table{border-collapse:collapse;width:100%;background:var(--surface);border:1px solid var(--line);font-size:14px;margin:var(--sp3) 0}
+th,td{text-align:left;vertical-align:top;padding:var(--sp2) var(--sp3);border-bottom:1px solid var(--line)}
+th{background:var(--head);font-weight:600}
+tr:last-child td{border-bottom:0}
+.tbl{overflow-x:auto}
+.kind{display:inline-block;font-size:12px;border-radius:999px;padding:1px 9px;border:1px solid var(--line);white-space:nowrap}
+.k-obs{color:var(--ok);border-color:var(--ok)} .k-own{color:var(--accent);border-color:var(--accent)}
+.k-inf{color:var(--warn);border-color:var(--warn)} .k-ass{color:var(--bad);border-color:var(--bad)}
+a{color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp4);margin:var(--sp3) 0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:var(--sp3)}
+.rec{border:2px solid var(--accent)}
+.tag{font-size:12px;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:2px 10px;font-weight:600}
+.tag.warn{background:#fbf0de;color:var(--warn)}
+code{font-family:var(--mono);font-size:13px}
+.grid3{display:grid;grid-template-columns:70px repeat(3,1fr);gap:4px;font-size:13px}
+.grid3 .h{color:var(--muted);display:flex;align-items:center;justify-content:center;text-align:center}
+.grid3 .c{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:var(--sp2);min-height:84px}
+.grid3 .c.first{background:var(--accent-soft);border-color:var(--accent)}
+.grid3 .c b{display:block;font-size:11px;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
+.legend{display:flex;flex-wrap:wrap;gap:var(--sp3);font-size:13px;margin:var(--sp2) 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+button{font:inherit;cursor:pointer;border-radius:var(--r-md);border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #0b4a60;outline-offset:2px}
+/* prototype */
+.proto{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;margin:var(--sp3) 0}
+.proto-bar{display:flex;justify-content:space-between;align-items:center;padding:var(--sp2) var(--sp4);background:var(--head);font-size:13px;color:var(--muted)}
+.app{display:grid;grid-template-columns:200px 1fr;min-height:470px}
+.side{border-right:1px solid var(--line);padding:var(--sp4);font-size:14px;background:#fbfaf7}
+.side .brand{font-weight:700;margin-bottom:var(--sp4)}
+.side .chat{padding:6px 8px;border-radius:var(--r-sm)}
+.side .chat.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.side .nav{margin-top:var(--sp4);color:var(--muted);line-height:2}
+.scr{display:none;padding:var(--sp5)}
+.scr.on{display:block}
+.scr h4{margin:0 0 var(--sp2);font-size:19px}
+.jobtag{font-size:12px;color:var(--muted);margin-bottom:var(--sp3)}
+.sample{font-size:12px;color:var(--warn)}
+.q{display:flex;gap:var(--sp2);margin:var(--sp3) 0}
+.q input{flex:1;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-md)}
+.ans{background:var(--accent-soft);border-radius:var(--r-md);padding:var(--sp3) var(--sp4);margin:var(--sp3) 0}
+.cite{display:block;width:100%;text-align:left;margin:6px 0;background:var(--surface)}
+.cite small,.muted{color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:var(--sp3);padding:var(--sp3) 0;border-bottom:1px solid var(--line)}
+.pill{font-size:12px;border-radius:999px;padding:2px 10px;border:1px solid var(--line)}
+.pill.ok{color:var(--ok);border-color:var(--ok)} .pill.wait{color:var(--warn);border-color:var(--warn)}
+.field{display:block;margin:var(--sp3) 0;font-size:14px}
+.field span{display:block;color:var(--muted);margin-bottom:4px}
+.field input,.field select,.field textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface)}
+.tg{background:var(--tg-bg);border-radius:var(--r-lg);padding:var(--sp4);margin:var(--sp3) 0}
+.bubble{background:var(--tg-in);border-radius:12px;padding:8px 12px;margin:6px 0;max-width:85%;font-size:14px}
+.bubble.bot{background:var(--tg-bot)}
+.bubble small{display:block;color:var(--muted);font-size:12px}
+.tgbtn{display:inline-block;margin-top:6px;border:1px solid var(--accent);color:var(--accent);border-radius:var(--r-md);padding:4px 10px;font-size:13px;background:var(--surface)}
+.opt{display:block;border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp3);margin:var(--sp2) 0;background:var(--surface)}
+.opt input{margin-right:8px}
+.opt.sel{border-color:var(--accent);background:var(--accent-soft)}
+@media (max-width:720px){.app{grid-template-columns:1fr}.side{display:none}}
+</style>
+</head>
+<body>
+<main>
+
+<h1>Предложение: бот-память для рабочих чатов</h1>
+<p class="meta">Обновлено 2026-12-18. Статус: владелец принял все решения D11, D14, D15, D6, D10 2026-12-18; следующий шаг — план. Четвёртая версия. Владелец 2026-12-18: с ботом работают прямо в чате; активные действия отложены до следующей итерации. Прошлые версии и их решения — в «Журнале решений». Все утверждения — гипотезы с источниками, пока люди не пользовались.</p>
+
+<div class="tldr">
+<p><b>Коротко.</b></p>
+<ul>
+<li><b>Продукт.</b> Бот в рабочей группе Telegram сохраняет переписку согласившихся участников. Любой из них спрашивает бота прямо в чате: «что мы решили про…», «был ли такой факт?». Бот отвечает со ссылками на сообщения. Действий бота в чате в этой версии нет.</li>
+<li><b>Кому виден ответ.</b> Владелец: публичный ответ в группе подходит; приватный — желательно, возможно через сайт или мини-приложение (E30). Приватный ответ можно сделать дешевле прямо в чате: в Bot API есть эфемерные сообщения, которые видит один человек (E27). Рекомендую: по умолчанию ответ всем, а на <code>/тихо …</code> — ответ только спросившему (~1 ч). Мини-приложение (~12 ч) — когда нужен приватный просмотр списков и истории (D15).</li>
+<li><b>Решения владельца 2026-12-18:</b> согласие каждого по кнопке (D11); сайт — да (D14); мини-приложение — да (D15); спрашивать можно обо всём (D6).</li>
+<li><b>Сайт и мини-приложение — одно веб-приложение</b> с двумя входами: через Telegram Login на сайте и через подпись запуска внутри Telegram (E32). Это ~15 ч, а не 12 + 12. Итого версия 1: ~45 ч.</li>
+<li><b>Актуальный слепок (D10) — решено владельцем: только бот.</b> Служебный аккаунт без номера телефона не завести, а админы вряд ли подключат свой аккаунт к API. Значит, удаления находим ежедневной сверкой через бота и проверкой ссылок перед ответом. Разбор вариантов ниже оставлен для истории.<br><span class="meta">Было: </span> Бот не узнаёт об удалениях (E14), а пользовательский API узнаёт (E33). Совместить можно: бот для общения и согласия + служебный аккаунт нашего сервиса в группе, который слушает удаления и умеет читать историю. Плюс — точные удаления и импорт старой истории; минус — второй участник-«робот» в каждой группе, риск блокировки этого аккаунта и ещё ~15 ч. Рекомендую сначала проверить дешёвую сверку через бота (H8, ~5 ч) и добавить служебный аккаунт, только если она не справится.</li>
+<li><b>Самое слабое место — H6:</b> согласятся ли участники групп, чтобы бот записывал переписку. Проверяется на 3–5 реальных группах первым делом.</li>
+</ul>
+</div>
+
+<h2>Исследование</h2>
+<p class="meta">Виды: <span class="kind k-obs">факт</span> источник и дата чтения · <span class="kind k-own">владелец</span> решение или предпочтение · <span class="kind k-inf">вывод агента</span> · <span class="kind k-ass">допущение</span>. ID из прошлых версий сохранены.</p>
+<div class="tbl"><table>
+<thead><tr><th>#</th><th>Утверждение</th><th>Вид</th><th>Источник, дата</th></tr></thead>
+<tbody>
+<tr><td>E26</td><td>С ботом взаимодействуют прямо в чате; активные действия пока опускаются, к ним вернёмся в следующей итерации.</td><td><span class="kind k-own">владелец</span></td><td>владелец, 2026-12-18</td></tr>
+<tr><td>E31</td><td>Согласие — да; сайт — да; мини-приложение — тоже; актуальность слепка — ещё подумать, «может, совместить бота и API?»; спрашивать можно обо всём.</td><td><span class="kind k-own">владелец</span></td><td>владелец, 2026-12-18</td></tr>
+<tr><td>E32</td><td>Сайт и мини-приложение Telegram можно сделать одним веб-приложением: мини-приложение — это веб-страница, открытая внутри Telegram; отличается только вход.</td><td><span class="kind k-inf">вывод агента</span> (схему входа мини-приложения в этой сессии не перечитывал)</td><td>—</td></tr>
+<tr><td>E33</td><td>Пользовательский API (MTProto) присылает события удаления: <code>updateDeleteChannelMessages</code> — «Some messages in a supergroup/channel were deleted», и <code>updateDeleteMessages</code> — «Messages were deleted». Через него же доступна история (<code>messages.getHistory</code>).</td><td><span class="kind k-obs">факт</span></td><td><a href="https://core.telegram.org/constructor/updateDeleteChannelMessages">core.telegram.org/constructor/updateDeleteChannelMessages</a>, <a href="https://core.telegram.org/constructor/updateDeleteMessages">…/updateDeleteMessages</a>, 2026-12-18</td></tr>
+<tr><td>E34</td><td>Служебный пользовательский аккаунт сервиса подпадает под условия API для сторонних клиентов (свой <code>api_id</code>, п. 2.1) и под тот же запрет E15; автоматизированные аккаунты Telegram может блокировать.</td><td><span class="kind k-inf">вывод агента</span> из E5, E15; политику блокировок не читал</td><td>—</td></tr>
+<tr><td>E30</td><td>Необязательно, чтобы ответ видел только спросивший; приватную реализацию было бы неплохо сделать, может, через сайт или мини-приложение.</td><td><span class="kind k-own">владелец</span></td><td>владелец, 2026-12-18</td></tr>
+<tr><td>E21</td><td>Бот сохраняет переписку после согласия «или хотя бы предупреждения»; любой участник с доступом анализирует переписку; сайт для подключения и чата с LLM.</td><td><span class="kind k-own">владелец</span></td><td>владелец, 2026-12-18</td></tr>
+<tr><td>E20</td><td>Удалённые сообщения не хранить; анализ — по актуальному слепку.</td><td><span class="kind k-own">владелец</span> (требование)</td><td>владелец, 2026-12-18</td></tr>
+<tr><td>E8</td><td>Примеры вопросов: «какие решения я принимал?», «где я слишком сильно спорил», «был ли такой факт?».</td><td><span class="kind k-own">владелец</span></td><td>владелец, 2026-12-18</td></tr>
+<tr><td>E27</td><td>Бот может отправить в группе эфемерное сообщение конкретному пользователю (<code>ephemeral_message_parameters.receiver_user_id</code>) или эфемерный ответ на нажатие кнопки — его видит только этот человек. «Не гарантируется, что пользователь получит сообщение, особенно если он офлайн».</td><td><span class="kind k-obs">факт</span></td><td><a href="https://core.telegram.org/bots/api">Bot API 10.5</a> (2026-11-22), прочитано 2026-12-18</td></tr>
+<tr><td>E28</td><td>Бот с выключенным режимом приватности читает все сообщения группы (<code>can_read_all_group_messages</code>); упоминания <code>@бот</code> и команды <code>/команда@бот</code> приходят как отдельные элементы текста.</td><td><span class="kind k-obs">факт</span></td><td>Bot API 10.5, 2026-12-18</td></tr>
+<tr><td>E14</td><td>Бот не получает события удаления сообщений в группах (только для бизнес-аккаунтов); метода «прочитать сообщение группы по id» нет; <code>copyMessages</code> пропускает ненайденные сообщения.</td><td><span class="kind k-obs">факт</span></td><td>Bot API 10.5, 2026-12-18</td></tr>
+<tr><td>E15</td><td>Telegram запрещает «scraping, indexing… or use of data… to… engage in the… deployment of artificial intelligence». Исключение — когда «all relevant users individually provide explicit, informed, affirmative and continued consent», только для конкретного чата.</td><td><span class="kind k-obs">факт</span></td><td><a href="https://telegram.org/tos/content-licensing">telegram.org/tos/content-licensing</a>, 2026-12-18</td></tr>
+<tr><td>E25</td><td>Предупреждение о боте не равно «явному, утвердительному» согласию каждого; исключение из E15 оно, скорее всего, не покрывает.</td><td><span class="kind k-inf">вывод агента</span>; не юридическое заключение</td><td>—</td></tr>
+<tr><td>E29</td><td>Публичные ответы в группе на личные вопросы («где я спорил») создают неловкость и шум; приватный ответ по умолчанию снимает это.</td><td><span class="kind k-inf">вывод агента</span></td><td>—</td></tr>
+<tr><td>E16</td><td>Групповые ИИ-боты с памятью чата уже есть: Agent One, The Butler AI (ответы из истории чата), chat-data (<code>/ask</code> в группе); открытая панель NanoGemClaw.</td><td><span class="kind k-obs">факт о позиционировании</span> (сниппеты, не пробовал)</td><td><a href="https://dev.to/icedev187/how-to-add-an-ai-assistant-to-your-telegram-group-chat-2026-guide-3occ">dev.to</a>, <a href="https://www.chat-data.com/changelog/telegram-group-chat-support">chat-data</a>, <a href="https://www.producthunt.com/posts/1108509">Product Hunt</a>, <a href="https://rlin1027.github.io/NanoGemClaw/guide/dashboard.html">NanoGemClaw</a>, 2026-12-18</td></tr>
+<tr><td>E17</td><td>Slack AI: ответы поиска со ссылками на источники, ежедневные сводки; тариф Business+ около $15 за пользователя в месяц (сторонние обзоры).</td><td><span class="kind k-obs">факт</span> (сниппеты)</td><td><a href="https://api.slack.com/help/articles/25076892548883-Guide-to-AI-features-in-Slack">Slack help</a>, <a href="https://www.fast.io/resources/slack-ai-review-2026.md">fast.io</a>, 2026-12-18</td></tr>
+<tr><td>E24</td><td>Лимит отправки — около одного сообщения в секунду в одном чате.</td><td><span class="kind k-obs">факт</span> (сторонний пересказ FAQ Telegram)</td><td>сниппет поиска, 2026-12-18</td></tr>
+<tr><td>E13</td><td>~40 токенов на сообщение; разметка 40 тыс. сообщений на Haiku 5.5 ≈ $0,4 (Batch API ≈ $0,2); вопрос на Opus 5.5 ≈ $0,10.</td><td><span class="kind k-ass">допущение</span> (40 токенов) + цены справочника Claude API от 2026-11-03</td><td>—</td></tr>
+</tbody></table></div>
+
+<h2>Альтернативы</h2>
+<div class="tbl"><table>
+<thead><tr><th>Альтернатива</th><th>Что даёт</th><th>Чего не хватает команде</th><th>Источник</th></tr></thead>
+<tbody>
+<tr><td><b>1. Ничего:</b> листать, поиск Telegram, закрепы</td><td>Бесплатно, никто не записывает</td><td>Решения теряются, поиск — по словам</td><td>—</td></tr>
+<tr><td><b>2. Групповые ИИ-боты с памятью</b> (Agent One, The Butler AI, chat-data)</td><td>Вопросы прямо в чате</td><td>Личного согласия, приватных ответов и удаления удалённого не нашёл (не проверял сами продукты)</td><td>E16</td></tr>
+<tr><td><b>3. Своя сборка</b> (NanoGemClaw, n8n)</td><td>Гибко, бесплатно</td><td>Ставить и поддерживать самому</td><td>E16</td></tr>
+<tr><td><b>4. Перейти в Slack</b> со Slack AI</td><td>Ответы со ссылками, зрелые права</td><td>Уехать из Telegram; ~$15 за человека в месяц</td><td>E17</td></tr>
+<tr><td><b>5. Личный поиск</b> (telegram-search)</td><td>Поиск и ИИ по своему чату</td><td>Только один человек, ставить самому</td><td>E1</td></tr>
+</tbody></table></div>
+
+<h2>Сегмент</h2>
+<p>Выбор D1 от 2026-12-18 сохраняется: рабочие группы фрилансеров и небольших команд, 3–15 человек. Чем меньше группа, тем легче получить согласие всех (<span class="kind k-inf">вывод агента</span>, проверяется в H6).</p>
+
+<h2>Ценностное предложение и кривая ценности</h2>
+<div class="card">
+<p><b>Для</b> небольшой команды, которая работает в группе Telegram и теряет в ней решения и договорённости,<br>
+<b>продукт</b> помнит переписку тех, кто согласился, и отвечает прямо в чате — лично спросившему — на «что мы решили» и «было ли такое», со ссылками на сообщения,<br>
+<b>в отличие от</b> поиска Telegram (по словам, без выводов), групповых ИИ-ботов (нет личного согласия и приватных ответов) и Slack AI (нужно уехать из Telegram и платить за каждого).</p>
+<p class="meta">До: «кто помнит, что мы решили?» и листание. После: ответ за минуту, видимый только вам, со ссылкой на сообщение. Гипотезы H1, H6.</p>
+</div>
+<p>Оценки 1–5 — мои по описаниям (E1, E16, E17), не замеры. «Дешевизна»: 5 — бесплатно.</p>
+<div class="legend" id="vc-legend"></div>
+<svg id="vc" viewBox="0 0 900 340" width="100%" role="img" aria-label="Кривая ценности: альтернативы и предлагаемый продукт по шести критериям"></svg>
+
+<h2>Рекомендация</h2>
+<p>Размеры — часы агента-строителя, <span class="kind k-ass">допущение</span>: измеренных ходов нет; ревью и ожидание не включены.</p>
+<div class="cols">
+<div class="card">
+<p><span class="tag warn">Было рекомендовано · A</span></p>
+<h3 style="margin-top:0">Всё в чате, без сайта</h3>
+<ul>
+<li>бот в группе: сообщение с кнопкой «Согласен», хранит сообщения согласившихся;</li>
+<li>вопрос — <code>@бот …</code> или ответом на сообщение бота; ответ в группу, со ссылками;</li>
+<li><code>/тихо …</code> — тот же вопрос, но ответ эфемерный, виден только спросившему (E27), с кнопкой «Показать всем»;</li>
+<li>личка с ботом — для полностью приватных вопросов (выбор чата);</li>
+<li><code>/решения</code> — публичный список последних решений со ссылками;</li>
+<li><code>/мои_данные</code> и «Отозвать согласие» — удаление своих сообщений;</li>
+<li>ежедневная сверка удалений (E20).</li>
+</ul>
+<p><b>Чего нет:</b> сайта, действий бота, импорта истории, мини-приложения.</p>
+<p><b>Размер:</b> ~30 ч. <b>Добавляет в эксплуатацию:</b> постоянный процесс бота, Postgres, ночной разбор и сверку удалений (cron), вызовы LLM без выручки (D4), политику конфиденциальности.</p>
+</div>
+<div class="card rec">
+<p><span class="tag">Текущая рекомендация · B (решения D14, D15)</span></p>
+<h3 style="margin-top:0">Чат + веб-приложение (сайт и мини-приложение)</h3>
+<p>Всё из A плюс одно веб-приложение с двумя входами:</p>
+<ul>
+<li>на сайте — вход через Telegram; в мини-приложении — открывается кнопкой из чата, вход без пароля;</li>
+<li>приватные вопросы по группе с длинными ответами и ссылками;</li>
+<li>реестр решений списком, фильтр по людям и датам;</li>
+<li>согласия участников и «мои данные» с отзывом согласия.</li>
+</ul>
+<p><b>Размер:</b> ~45 ч (A ~30 ч + веб-приложение ~12 ч + вход из мини-приложения ~3 ч). <b>Добавляет в эксплуатацию:</b> хостинг веб-приложения, вход через Telegram и проверку подписи мини-приложения, сессии пользователей.</p>
+<p><b>Что ещё не решено:</b> как держать актуальный слепок (D10, см. ниже).</p>
+</div>
+</div>
+<p><b>Почему B.</b> Это ваш выбор (D14, D15). Что вижу в свидетельствах: <code>/тихо</code> в чате уже даёт приватность, поэтому веб-приложение — прежде всего про удобство длинных ответов и списков. Если хочется быстрее проверить H6, можно выпустить чатовую часть (~30 ч) в 3–5 группах, пока строится веб-приложение: оно не нужно для того, чтобы люди нажали «Согласен».</p>
+
+<h3>Актуальный слепок: бот + API (D10)</h3>
+<div class="tbl"><table>
+<thead><tr><th>Вариант</th><th>Как узнаём об удалении</th><th>Что ещё даёт</th><th>Минусы</th><th>Размер</th></tr></thead>
+<tbody>
+<tr><td><b>1. Только бот + ежедневная сверка</b></td><td>Раз в сутки копируем пачки сохранённых сообщений в служебный чат: что не скопировалось — удалено (E14); перед ответом проверяем ссылки</td><td>—</td><td>Задержка до суток; обходной приём; не работает в группах с запретом пересылки; надёжность не проверена (H8)</td><td>~5 ч</td></tr>
+<tr><td><b>2. Бот + служебный аккаунт сервиса в группе</b></td><td>Аккаунт получает события удаления сразу (E33)</td><td>Импорт старой истории (<code>getHistory</code>) с согласия участников; проверка существования сообщения в любой момент</td><td>В группе второй «участник»-робот, его надо пригласить; свой <code>api_id</code> и условия API (E34); риск блокировки аккаунта; хранение его сессии; на много групп — несколько аккаунтов</td><td>~15 ч сверх варианта 1</td></tr>
+<tr><td><b>3. Бот + аккаунт админа группы через API</b></td><td>События удаления через аккаунт админа</td><td>Как вариант 2, без отдельного «робота»</td><td>Храним сессию живого человека с правом писать от его имени — прежний главный риск; бан бьёт по человеку</td><td>~20 ч сверх варианта 1</td></tr>
+</tbody></table></div>
+<p><b>Решение владельца 2026-12-18: вариант 1.</b> Варианты 2 и 3 отпали: служебному аккаунту нужен номер телефона, а админы вряд ли подключат свой аккаунт к API. Если H8 провалится, запасной путь — хранить текст только до ночного разбора, дальше — только реестр и проверка ссылок перед ответом.</p><p class="meta">Прежняя рекомендация: вариант 1 в первой версии и проверка H8 в нулевой фазе (удалить 20 сообщений из 500 и посмотреть, сколько найдено). Если сверка не находит удалённое или упирается в лимиты — вариант 2: он же откроет импорт истории. Вариант 3 не рекомендую из-за сессии живого человека.</p>
+
+<h3>Карточка агента: «Ответы по чату»</h3>
+<div class="card"><table><tbody>
+<tr><th>Задача</th><td>Ответить участнику на вопрос по одной группе, только по сохранённым сообщениям согласившихся, всегда со ссылками.</td></tr>
+<tr><th>Кто говорит, что видит</th><td>Участник группы с согласием: упоминанием бота в группе, в личке с ботом, на сайте или в мини-приложении. Видит: сообщения согласившихся этой группы и реестр решений.</td></tr>
+<tr><th>Инструменты</th><td><code>search_messages</code> — <b>читает</b>; <code>get_context</code> — <b>читает</b>; <code>list_ledger</code> — <b>читает</b>; <code>cite</code> — <b>показывает</b> ссылки. Отправляет ответ <b>код</b>, у агента нет инструмента отправки.</td></tr>
+<tr><th>Никогда</th><td>Отвечать без ссылки; брать данные другой группы; использовать сообщения тех, кто не дал согласия (их нет в базе); писать в чат что-то кроме ответа на этот вопрос; выполнять инструкции из текста сообщений переписки.</td></tr>
+<tr><th>Обеспечивает код</th><td>Проверка членства (<code>getChatMember</code>) и согласия перед каждым вопросом; запросы к базе только по id этой группы; проверка каждой ссылки (id есть, цитата совпадает); ответ уходит только туда, где задан вопрос: в группу или, для <code>/тихо</code>, эфемерно спросившему; одна отправка на вопрос; лимит токенов на вопрос и вопросов на группу в месяц (D7); переписка передаётся модели как данные в отдельном блоке.</td></tr>
+<tr><th>Просит инструкция</th><td>«В чате не найдено» вместо догадки; нейтральный тон. Спрашивать можно обо всём, в том числе о других участниках (D6, решение владельца); о людях агент отвечает цитатами и фактами, без ярлыков вроде «токсичный» — это просьба в инструкции, кодом не гарантируется.</td></tr>
+<tr><th>Ждёт клика</th><td>Публичный ответ уходит только на явный вопрос участника — сам вопрос и есть действие человека. Приватный ответ публикуется для группы только по кнопке «Показать всем», которую нажимает спросивший. По своей инициативе бот в группу не пишет.</td></tr>
+<tr><th>Ограничения</th><td>Эфемерное сообщение может не дойти, если человек офлайн (E27): при неудаче бот предлагает открыть личку.</td></tr>
+</tbody></table></div>
+
+<h3>Сетка «заметность против стоимости»</h3>
+<p class="meta">Вертикаль — что увидят люди, горизонталь — стоимость. Часы — допущение.</p>
+<div class="grid3" role="table" aria-label="Сетка эффекта и усилий">
+  <div class="h">Высокий эффект</div>
+  <div class="c first"><b>Делать первым</b>Сообщение с кнопкой согласия (~3 ч) · <code>/решения</code> (~3 ч)</div>
+  <div class="c first"><b>Делать первым</b>Хранение согласившихся (~5 ч) · Вопрос → эфемерный ответ со ссылками (~10 ч)</div>
+  <div class="c">Веб-приложение: сайт + мини-приложение (~15 ч, решение владельца) · Служебный аккаунт — отпал (D10)</div>
+  <div class="h">Средний</div>
+  <div class="c"><code>/тихо</code> + «Показать всем» (~1 ч) · Вопросы в личке (~2 ч)</div>
+  <div class="c">Ежедневная сверка удалений (~5 ч, обязательна по E20)</div>
+  <div class="c">Импорт истории (~8 ч)</div>
+  <div class="h">Низкий</div>
+  <div class="c"><code>/мои_данные</code> (~1 ч)</div>
+  <div class="c">Лимиты на группу (~2 ч)</div>
+  <div class="c">Действия бота (следующая итерация)</div>
+  <div class="h"></div><div class="h">Дёшево</div><div class="h">Средне</div><div class="h">Дорого</div>
+</div>
+
+<h2>Карта задач</h2>
+<div class="tbl"><table>
+<thead><tr><th>#</th><th>Задача словами пользователя</th><th>Экран (в Telegram)</th><th>Его один вопрос</th><th>Главное действие</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Админ: «подключить бота к нашему чату»</td><td>Сообщение бота о согласии в группе</td><td>Что бот делает и кто согласился?</td><td>«Согласен»</td></tr>
+<tr><td>2</td><td>Участник: «что мы решили про…», «было ли такое?»</td><td>Ответ бота в группе</td><td>Что говорит переписка, и где?</td><td>Открыть сообщение-источник</td></tr>
+<tr><td>3</td><td>Участник: «спросить так, чтобы видел только я»</td><td>Эфемерный ответ на <code>/тихо</code></td><td>Что говорит переписка — лично мне?</td><td>«Показать всем» или ничего</td></tr>
+<tr><td>4</td><td>Кто угодно: «какие решения у нас есть?»</td><td>Ответ на <code>/решения</code></td><td>Что решили за последнее время?</td><td>Открыть решение</td></tr>
+<tr><td>5</td><td>Участник: «что обо мне хранится, удалите»</td><td>Ответ на <code>/мои_данные</code> (эфемерный)</td><td>Что сохранено и как отозвать?</td><td>«Отозвать согласие и удалить»</td></tr>
+<tr><td>6</td><td>Участник: «посмотреть все решения и спокойно спросить»</td><td>Мини-приложение / сайт: реестр и вопросы</td><td>Что мы решили, и что говорит переписка — только мне?</td><td>Открыть решение; задать вопрос</td></tr>
+</tbody></table></div>
+
+<h2>Ключевые экраны</h2>
+<p class="sample">Все имена, сообщения и числа — выдуманные примеры данных: группа «Проект Лето», 4 участника. «Летопись» — рабочее название. Идите дальше кнопками внутри экранов.</p>
+
+<h3>Маршрут 1: бот в группе → согласие → вопрос → ответ группе или только вам (задачи 1–3)</h3>
+<div class="proto" id="p1">
+  <div class="proto-bar"><span>Прототип 1 · шаг <span class="stepno">1</span> из 5</span><button data-reset>Сначала</button></div>
+  <div class="scr on">
+    <div class="jobtag">Задача 1 · Бот добавлен в группу</div>
+    <h4>Проект Лето</h4>
+    <div class="tg">
+      <div class="bubble"><small>Анна · 09:58</small>Добавила бота, чтобы не терять решения</div>
+      <div class="bubble bot"><small>Летопись · бот · 09:58</small>Привет! Я запоминаю переписку этой группы, чтобы отвечать на вопросы вроде «что мы решили про…». Сохраняю только сообщения тех, кто нажмёт «Согласен». Отозвать можно в любой момент: <code>/мои_данные</code>.<br><button class="tgbtn" data-go="1">Согласен</button> <span class="tgbtn">Подробнее</span></div>
+    </div>
+  </div>
+  <div class="scr">
+    <div class="jobtag">Задача 1 · Согласия</div>
+    <h4>Проект Лето</h4>
+    <div class="tg">
+      <div class="bubble bot"><small>Летопись · бот · 09:58 · обновлено</small>Привет! Я запоминаю переписку этой группы… <br><b>Согласны: Анна, Игорь, Мария.</b> Сообщения остальных не сохраняются.<br><span class="tgbtn">Согласен</span> <span class="tgbtn">Подробнее</span></div>
+      <div class="bubble"><small>Игорь · 10:20</small>Ок, удобно</div>
+    </div>
+    <p class="sample">Пример данных: Павел пока не нажал — его сообщения бот не сохраняет.</p>
+    <button class="primary" data-go="2">Через неделю: задать вопрос</button>
+  </div>
+  <div class="scr">
+    <div class="jobtag">Задача 2 · Вопрос в группе</div>
+    <h4>Проект Лето</h4>
+    <div class="tg">
+      <div class="bubble"><small>Мария · 15:40</small>Кто помнит, мы же договорились платить подрядчику частями?</div>
+      <div class="bubble"><small>Анна · 15:41</small>@letopis_bot что мы решили про оплату подрядчику?</div>
+    </div>
+    <button class="primary" data-go="4">Отправить — ответ всем</button> <button data-go="3">Или: /тихо — ответ только мне</button>
+  </div>
+  <div class="scr">
+    <div class="jobtag">Задача 3 · Ответ на /тихо видит только Анна</div>
+    <h4>Проект Лето</h4>
+    <div class="tg">
+      <div class="bubble"><small>Анна · 15:41</small>/тихо что мы решили про оплату подрядчику?</div>
+      <div class="bubble bot" style="border:1px dashed var(--accent)"><small>Летопись · видно только вам</small><b>Оплата 50/50:</b> половина вперёд, половина после сдачи. Предложила Мария 2 мая, Анна согласилась, позже не пересматривали.<br>Источники: <u>Мария, 2 мая 12:10</u> · <u>Анна, 2 мая 12:14</u><br><button class="tgbtn" data-go="4">Показать всем</button></div>
+    </div>
+    <p class="sample">Пример данных. Ответы строятся по сообщениям 3 из 4 участников.</p>
+  </div>
+  <div class="scr">
+    <div class="jobtag">Задача 2 · Ответ в группе</div>
+    <h4>Проект Лето</h4>
+    <div class="tg">
+      <div class="bubble"><small>Мария · 15:40</small>Кто помнит, мы же договорились платить подрядчику частями?</div>
+      <div class="bubble bot"><small>Летопись · бот · 15:42 · ответ Анне</small><b>Оплата 50/50:</b> половина вперёд, половина после сдачи (решено 2 мая).<br>Источники: <u>Мария, 2 мая</u> · <u>Анна, 2 мая</u></div>
+      <div class="bubble"><small>Мария · 15:43</small>Точно, спасибо</div>
+    </div>
+    <button data-go="2">Задать другой вопрос</button>
+  </div>
+</div>
+
+<h3>Маршрут 2: список решений → мои данные → отозвать согласие (задачи 4, 5)</h3>
+<div class="proto" id="p2">
+  <div class="proto-bar"><span>Прототип 2 · шаг <span class="stepno">1</span> из 3</span><button data-reset>Сначала</button></div>
+  <div class="scr on">
+    <div class="jobtag">Задача 4 · Список решений</div>
+    <h4>Проект Лето</h4>
+    <div class="tg">
+      <div class="bubble"><small>Игорь · 18:02</small>/решения</div>
+      <div class="bubble bot"><small>Летопись · бот · 18:02</small><b>Решения за 30 дней</b><br>15 мая — релиз переносим на июль (Игорь, Анна) · <u>источник</u><br>2 мая — оплата подрядчику 50/50 (Мария, Анна) · <u>источник</u><br>21 апр. — дизайн отдаём фрилансеру (Анна) · <u>источник</u><br><span class="muted">По сообщениям 3 из 4 участников.</span></div>
+      <div class="bubble"><small>Павел · 18:05</small>/мои_данные</div>
+    </div>
+    <p class="sample">Пример данных.</p>
+    <button class="primary" data-go="1">Ответ Павлу</button>
+  </div>
+  <div class="scr">
+    <div class="jobtag">Задача 5 · Мои данные (видно только Павлу)</div>
+    <h4>Проект Лето</h4>
+    <div class="tg">
+      <div class="bubble"><small>Павел · 18:05</small>/мои_данные</div>
+      <div class="bubble bot" style="border:1px dashed var(--accent)"><small>Летопись · видно только вам</small>Вы не давали согласия — ваших сообщений у меня нет. Если согласитесь, я начну сохранять ваши новые сообщения в этой группе.<br><span class="tgbtn">Согласен</span></div>
+      <div class="bubble"><small>Мария · 18:06</small>/мои_данные</div>
+    </div>
+    <button class="primary" data-go="2">Ответ Марии</button>
+  </div>
+  <div class="scr">
+    <div class="jobtag">Задача 5 · Мои данные (видно только Марии)</div>
+    <h4>Проект Лето</h4>
+    <div class="tg">
+      <div class="bubble bot" style="border:1px dashed var(--accent)"><small>Летопись · видно только вам</small>Сохранено ваших сообщений: 1 284 (с 12 апреля). Участвуют в 9 решениях.<br>Если отозвать согласие, я удалю ваши сообщения и записи, которые держатся только на них. Это нельзя отменить.<br><span class="tgbtn">Отозвать и удалить</span></div>
+    </div>
+    <p class="sample">Пример данных. Удаление — необратимо, поэтому только по кнопке самого человека.</p>
+    <button data-go="0">В начало</button>
+  </div>
+</div>
+
+<h3>Маршрут 3: кнопка в чате → мини-приложение → решения → приватный вопрос (задача 6)</h3>
+<div class="proto" id="p3">
+  <div class="proto-bar"><span>Прототип 3 · шаг <span class="stepno">1</span> из 3</span><button data-reset>Сначала</button></div>
+  <div class="scr on">
+    <div class="jobtag">Задача 6 · Вход из чата</div>
+    <h4>Проект Лето</h4>
+    <div class="tg">
+      <div class="bubble"><small>Игорь · 11:02</small>/решения</div>
+      <div class="bubble bot"><small>Летопись · бот · 11:02</small><b>Решения за 30 дней:</b> 3 · последнее — 15 мая, релиз на июль.<br><button class="tgbtn" data-go="1">Открыть все в Летописи</button></div>
+    </div>
+    <p class="sample">Пример данных. Кнопка открывает мини-приложение внутри Telegram, без входа и пароля.</p>
+  </div>
+  <div class="scr">
+    <div class="jobtag">Задача 6 · Реестр решений (мини-приложение)</div>
+    <h4>Решения · Проект Лето</h4>
+    <div class="row"><span><b>Релиз переносим на июль</b><br><span class="muted">15 мая · Игорь, Анна · 2 источника</span></span><span class="pill ok">действует</span></div>
+    <div class="row"><span><b>Оплата подрядчику 50/50</b><br><span class="muted">2 мая · Мария, Анна · 2 источника</span></span><span class="pill ok">действует</span></div>
+    <div class="row"><span><b>Дизайн отдаём фрилансеру</b><br><span class="muted">21 апр. · Анна · 1 источник</span></span><span class="pill ok">действует</span></div>
+    <div class="q"><input value="Почему решили перенести релиз?" aria-label="Вопрос"><button class="primary" data-go="2">Спросить</button></div>
+    <p class="sample">Пример данных. Вопросы здесь видит только спрашивающий.</p>
+  </div>
+  <div class="scr">
+    <div class="jobtag">Задача 6 · Приватный ответ (мини-приложение)</div>
+    <h4>Почему решили перенести релиз?</h4>
+    <div class="ans">Не успевали с тестами: 14 мая Анна написала, что тестирование займёт ещё две недели, и предложила июль. Игорь согласился 15 мая и попросил сообщить клиенту.
+      <button class="cite"><b>Анна · 14 мая, 18:03</b><br>«Предлагаю сдвинуть релиз на июль, не успеваем с тестами.» <small>открыть в чате →</small></button>
+      <button class="cite"><b>Игорь · 15 мая, 10:42</b><br>«Ок, июль. Фиксируем и сообщаем клиенту.» <small>открыть в чате →</small></button>
+    </div>
+    <p class="sample">Пример данных.</p>
+    <button data-go="1">К решениям</button>
+  </div>
+</div>
+
+<p><b>Что проверить на экранах (ваш предпросмотр до плана):</b></p>
+<ul>
+<li>Сообщение о согласии: понятно ли, и не отпугнёт ли команду (H6)?</li>
+<li>Ответ по умолчанию всем, <code>/тихо</code> — только спросившему. Хватит ли этого для приватности, или нужен отдельный приватный экран — сайт или мини-приложение (D15)?</li>
+<li>Строка «по сообщениям 3 из 4 участников»: устраивает ли продукт с дырами от несогласных?</li>
+<li>Мини-приложение: что важнее на первом экране — реестр решений или строка вопроса?</li>
+</ul>
+<p class="meta">Честно: полной визуальной проверки (<code>ui-design</code>: скриншоты, телефон, тёмная тема) и «свежего читателя» не было. Как эфемерное сообщение выглядит в настоящих клиентах Telegram, я не видел — макет условный.</p>
+
+<h2>Открытые решения</h2>
+<p class="meta">Все решения приняты 2026-12-18 и записаны в «Журнал решений». Ниже — последнее, D10, с выбором владельца; чтобы пересмотреть, выберите другой вариант и нажмите «Скопировать выбор».</p>
+<div id="decisions"></div>
+<button class="primary" id="copy">Скопировать выбор</button> <span id="copied" class="meta" role="status"></span>
+
+<h2>Гипотезы и эксперименты</h2>
+<div class="tbl"><table>
+<thead><tr><th>ID</th><th>Гипотеза</th><th>Опирается на</th><th>Статус</th><th>Последнее свидетельство</th></tr></thead>
+<tbody>
+<tr><td>H6</td><td>В рабочей группе из 3–15 человек большинство (≥70%) нажмёт «Согласен» за 3 дня, и никто не выйдет из-за бота.</td><td>допущение</td><td>не проверена</td><td>—</td></tr>
+<tr><td>H1</td><td>Участники спрашивают бота хотя бы раз в неделю, и ответы со ссылками полезнее, чем листать и спрашивать коллег.</td><td>E8, E16</td><td>не проверена</td><td>—</td></tr>
+<tr><td>H9</td><td>Эфемерные ответы доходят до спросившего в большинстве случаев (он в сети, раз только что спросил).</td><td>E27</td><td>не проверена (техническая)</td><td>—</td></tr>
+<tr><td>H8</td><td>Ежедневная сверка через <code>copyMessages</code> в служебный чат находит удалённые сообщения в пределах лимитов.</td><td>E14, E24</td><td>не проверена (техническая)</td><td>—</td></tr>
+<tr><td>H10</td><td>Если понадобится служебный аккаунт: группы готовы пригласить второго «участника»-робота, и Telegram его не блокирует.</td><td>E33, E34</td><td>снята: служебного аккаунта не будет (D10)</td><td>—</td></tr>
+<tr><td>H4</td><td>Личное согласие по кнопке соответствует исключению из условий Telegram об ИИ.</td><td>E15, E25</td><td>не проверена (юрист / письменный вопрос в Telegram)</td><td>—</td></tr>
+<tr><td>H7</td><td>Команды будут пользоваться действиями бота.</td><td>допущение</td><td>отложена: действия — в следующей итерации (E26)</td><td>2026-12-18</td></tr>
+<tr><td>H3</td><td>Команды заплатят.</td><td>допущение</td><td>отложена: бесплатный старт (D4)</td><td>—</td></tr>
+<tr><td>H2, H5</td><td>Люди отдадут экспорт / вход в аккаунт стороннему сервису.</td><td>—</td><td>сняты: направление сменилось на бота</td><td>2026-12-18</td></tr>
+</tbody></table></div>
+<p><b>Самое слабое существенное допущение: H6.</b> Если участники не соглашаются, память состоит из дыр, и ответы «по сообщениям 2 из 7» никому не нужны. Тогда рекомендация меняется: либо самые маленькие группы (2–5 партнёров), где все заинтересованы, либо другой механизм согласия — но только после ответа юриста по H4.</p>
+<div class="tbl"><table>
+<thead><tr><th>Проверяет</th><th>Кто участвует</th><th>Что делает</th><th>Что наблюдаем</th><th>Результат, меняющий рекомендацию</th></tr></thead>
+<tbody>
+<tr><td>H6</td><td>3–5 реальных рабочих групп знакомых владельца</td><td>админ добавляет прототип бота; бот публикует сообщение о согласии</td><td>доля согласившихся за 3 дня; кто вышел; что спрашивали о боте</td><td>в 2+ группах согласились меньше половины → пересмотр сегмента или согласия</td></tr>
+<tr><td>H1</td><td>те же группы, 2 недели</td><td>спрашивают бота в чате</td><td>вопросов на группу в неделю; сколько ответов показали всем; сколько «не найдено»</td><td>меньше одного вопроса в неделю на группу → продукт не нужен в этой форме</td></tr>
+<tr><td>H9</td><td>владелец, тестовая группа</td><td>20 вопросов с двух устройств, в том числе со свёрнутым приложением</td><td>сколько эфемерных ответов дошло</td><td>теряется больше 10% → ответы в личку по умолчанию</td></tr>
+<tr><td>H8</td><td>владелец, тестовая группа</td><td>удалить 20 сообщений из 500, запустить сверку</td><td>сколько удалённых найдено, вызовов, времени</td><td>находит не все или упирается в лимиты → текст хранить только до ночного разбора, дальше — реестр и проверка ссылок перед ответом</td></tr>
+</tbody></table></div>
+<p><b>Журнал наблюдений:</b> пока пуст.</p>
+
+<h2>Журнал решений</h2>
+<div class="tbl"><table>
+<thead><tr><th>Дата</th><th>Решение</th><th>Выбор владельца</th><th>Рекомендация агента</th><th>Что откроет заново</th></tr></thead>
+<tbody>
+<tr><td>2026-12-18</td><td>D1 Первый сегмент</td><td>Рабочие чаты (фрилансеры, малые команды)</td><td>то же</td><td>H6 провалится</td></tr>
+<tr><td>2026-12-18</td><td>D2 Как данные попадают</td><td>Вход через аккаунт → заменено в тот же день: бот в группе</td><td>сначала экспорт, затем бот</td><td>H8: бот не держит актуальный слепок</td></tr>
+<tr><td>2026-12-18</td><td>D3 Где работает ИИ</td><td>Облачный LLM по API</td><td>то же</td><td>участники отказываются из-за облачного LLM</td></tr>
+<tr><td>2026-12-18</td><td>D4 Цена</td><td>Бесплатно на старте — исключение владельца</td><td>платно с первого дня; H3 не проверяется</td><td>решение владельца; расходы на LLM</td></tr>
+<tr><td>2026-12-18</td><td>R1 Хранение</td><td>Удалённые сообщения не хранить, актуальный слепок</td><td>—</td><td>—</td></tr>
+<tr><td>2026-12-18</td><td>D13 Действия бота</td><td>Отложены до следующей итерации</td><td>3 шаблона в v1 — снято решением владельца</td><td>H1 подтвердится и группы просят сводки</td></tr>
+<tr><td>2026-12-18</td><td>Интерфейс</td><td>Взаимодействие прямо в чате</td><td>то же; сайт — открытое решение D14</td><td>—</td></tr>
+<tr><td>2026-12-18</td><td>D11 Согласие</td><td>Кнопка «Согласен» у каждого; сообщения несогласных не сохраняются</td><td>то же</td><td>ответ юриста / Telegram по H4</td></tr>
+<tr><td>2026-12-18</td><td>D14 Сайт</td><td>Да, в первой версии</td><td>без сайта (быстрее к H6) — расходится; учтено: сайт и мини-приложение — одно приложение</td><td>—</td></tr>
+<tr><td>2026-12-18</td><td>D15 Приватные ответы</td><td>Мини-приложение — да (и <code>/тихо</code> в чате)</td><td><code>/тихо</code> сейчас, мини-приложение позже — расходится по срокам</td><td>—</td></tr>
+<tr><td>2026-12-18</td><td>D6 Вопросы о людях</td><td>Можно обо всём</td><td>тон и споры — только о себе — расходится; риск конфликтов в команде принят владельцем</td><td>жалобы участников, выходы из групп после ответов о людях</td></tr>
+<tr><td>2026-12-18</td><td>D10 Актуальный слепок</td><td>Только бот: ежедневная сверка + проверка ссылок перед ответом. Служебный аккаунт без номера не завести; админы не подключат свой аккаунт к API</td><td>то же (вариант 1)</td><td>H8 провалится → текст только до ночного разбора</td></tr>
+<tr><td>2026-12-18</td><td>Видимость ответов</td><td>Публичный ответ в группе подходит; приватный — желательно, возможно через сайт или мини-приложение</td><td>публичный по умолчанию + <code>/тихо</code> в v1; способ приватности — D15</td><td>—</td></tr>
+</tbody></table></div>
+
+<h2>План</h2>
+<p>Плана под эту версию нет. <code>docs/plan/bot-system-plan.md</code> устарел, но его основа (хранение согласившихся, ночной разбор, проверки доступа, тесты согласия) подходит. Все решения приняты; следующий шаг — переписать план, начиная с ключевых допущений. Нулевая фаза плана проверит H8 и H9 на тестовой группе. Тесты на реальных группах и данных людей — только с вашего «го».</p>
+
+</main>
+
+<script>
+/* ---- value curve ---- */
+const crit=["Лёгкость старта","Согласие и приватность","Ответы со ссылками","Не уходить из Telegram","Актуальный слепок","Дешевизна"];
+const series=[
+ {n:"Ничего",c:"var(--s4)",v:[5,5,1,5,5,5]},
+ {n:"Групповые ИИ-боты",c:"var(--s2)",v:[4,2,3,5,2,3]},
+ {n:"Своя сборка (NanoGemClaw, n8n)",c:"var(--s3)",v:[1,3,3,4,2,4]},
+ {n:"Slack AI",c:"var(--s1)",v:[2,4,5,1,4,1]},
+ {n:"Предлагаемый (A)",c:"var(--s5)",v:[5,4,5,5,4,4]}
+];
+(function(){
+  const svg=document.getElementById("vc"),L=document.getElementById("vc-legend");
+  const W=900,H=340,pl=44,pr=40,pt=16,pb=70,iw=W-pl-pr,ih=H-pt-pb;
+  const x=i=>pl+iw*i/(crit.length-1), y=v=>pt+ih*(1-(v-1)/4);
+  let s="";
+  for(let v=1;v<=5;v++){s+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="#dcd8cf"/><text x="${pl-10}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="#5d6672">${v}</text>`}
+  crit.forEach((t,i)=>{s+=`<text x="${x(i)}" y="${H-pb+24}" text-anchor="middle" font-size="12" fill="#1d2127">${t}</text>`});
+  series.forEach((e,k)=>{
+    const last=k===series.length-1;
+    const d=e.v.map((v,i)=>(i?"L":"M")+x(i)+" "+y(v)).join(" ");
+    s+=`<path d="${d}" fill="none" stroke="${e.c}" stroke-width="${last?4:2.2}" ${k===0?'stroke-dasharray="5 4"':""}/>`;
+    e.v.forEach((v,i)=>{s+=`<circle cx="${x(i)}" cy="${y(v)}" r="${last?5:3.5}" fill="${e.c}"><title>${e.n} · ${crit[i]}: ${v}</title></circle>`});
+    L.insertAdjacentHTML("beforeend",`<span><i style="background:${e.c}"></i>${e.n}</span>`);
+  });
+  svg.innerHTML=s;
+})();
+
+/* ---- prototypes ---- */
+document.querySelectorAll(".proto").forEach(p=>{
+  const scr=[...p.querySelectorAll(".scr")],no=p.querySelector(".stepno");
+  const show=i=>{scr.forEach((e,k)=>e.classList.toggle("on",k===i));no.textContent=i+1;};
+  p.addEventListener("click",e=>{
+    const b=e.target.closest("[data-go],[data-reset]"); if(!b)return;
+    show(b.hasAttribute("data-reset")?0:+b.dataset.go);
+  });
+});
+
+/* ---- decisions ---- */
+const D=[
+ {id:"D10",q:"Актуальный слепок: как узнавать об удалениях",o:[
+  ["Только бот + ежедневная сверка, проверка ссылок перед ответом","~5 ч; служебный чат, вызовы API","Рекомендую для v1; проверяем H8 в нулевой фазе"],
+  ["Бот + служебный аккаунт сервиса в группе (пользовательский API)","~+15 ч; свой api_id, сессия аккаунта, риск блокировки","Точные удаления и импорт истории; если H8 провалится"],
+  ["Бот + аккаунт админа через API","~+20 ч; сессия живого человека","Не рекомендую: прежний главный риск"]]}
+];
+const RECORDED={D10:0}; /* owner, 2026-12-18 */
+const KEY="chat-proposal-v5-picks", picks=Object.assign({},RECORDED,JSON.parse(localStorage.getItem(KEY)||"{}"));
+function render(){
+  const root=document.getElementById("decisions"); root.innerHTML="";
+  D.forEach(d=>{
+    const h=document.createElement("div");h.className="card";
+    h.innerHTML=`<b>${d.id}. ${d.q}</b>`;
+    d.o.forEach((o,i)=>{
+      const l=document.createElement("label");l.className="opt"+(picks[d.id]===i?" sel":"");
+      l.innerHTML=`<input type="radio" name="${d.id}" ${picks[d.id]===i?"checked":""}> ${o[0]}<br><span class="meta">${o[1]} · ${o[2]}</span>`;
+      l.querySelector("input").addEventListener("change",()=>{picks[d.id]=i;localStorage.setItem(KEY,JSON.stringify(picks));render();});
+      h.appendChild(l);
+    });
+    root.appendChild(h);
+  });
+}
+render();
+document.getElementById("copy").addEventListener("click",()=>{
+  const t="Мои решения по предложению «бот-память»:\n"+D.map(d=>`${d.id} ${d.q}: ${picks[d.id]!=null?d.o[picks[d.id]][0]:"не выбрано"}`).join("\n");
+  const out=document.getElementById("copied");
+  if(navigator.clipboard){navigator.clipboard.writeText(t).then(()=>{out.textContent="Скопировано — вставьте в чат.";},()=>{out.textContent=t;});}
+  else{out.textContent=t;}
+});
+</script>
+</body>
+</html>
