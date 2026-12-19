@@ -1,0 +1,19 @@
+{
+  "name": "@ai-chat/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env.local src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ai-chat/core": "workspace:*",
+    "@hono/node-server": "^2.1.13",
+    "grammy": "^1.48.0",
+    "hono": "^5.0.3",
+    "postgres": "^4.3.0",
+    "zod": "^4.6.7"
+  }
+}
