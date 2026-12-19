@@ -34,7 +34,7 @@
 graph TD
     TG["Telegram: группа"] -- "webhook + secret_token" --> ING
     MA["Мини-приложение (React)"] -- "Authorization: tma initData" --> API
-    TG -- "кнопка / startapp" --> MA
+    TG -- "кнопка меню в личке с ботом" --> MA
 
     subgraph SRV["Бэкенд: Hono на Node, один процесс"]
         ING["① Приём (grammY)\nнормализация, INSERT, 200 сразу"]
