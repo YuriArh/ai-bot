@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "lplan": {
+      "source": "lucasmeijer/lucas-skills",
+      "sourceType": "github",
+      "skillPath": "skills/lplan/SKILL.md",
+      "computedHash": "faa8692b2b8f0033d16cd49d7307a63fcf28c99528efbca11f374a8f23dd68ff"
+    }
+  }
+}
