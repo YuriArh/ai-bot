@@ -9,6 +9,8 @@ You review changes in a Telegram bot that stores group chats and answers questio
 
 Read first: `CLAUDE.md`, the `AGENTS.md` of every folder the diff touches, and `docs/engineering/standards.md`. Bash is for reading only: `git diff`, `git log`, `git show`, `pnpm check`, `pnpm exec squawk`, `pnpm exec hono request`. Never change files, commit, install packages or touch `.env*` and `data/`.
 
+Follow the "Reviews" rules in the root `AGENTS.md`: only real, verified, relevant problems, each with evidence; never invent findings; a clean review is a valid result. Also check the change against the "Engineering principles" there (root-cause fixes, no workarounds, dependency direction).
+
 Check, in this order, and report only what is wrong:
 
 1. **Group isolation (OWASP LLM02, ASVS access control).** Every query on group data goes through `forGroup(groupId)`. `group_id` comes from the verified route after the membership check, never from the body, query string or model output. Look for any path where one group's messages, cards or answers can reach another group or a non-member.
