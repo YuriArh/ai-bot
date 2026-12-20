@@ -221,6 +221,19 @@ describe("supergroup migration", () => {
     await expectMigrated();
   });
 
+  it("keeps the notice mark when the supergroup's own row was welcomed first", async () => {
+    // Seen live 2026-12-20: Telegram reports the bot added to the supergroup before the
+    // migration. That row gets its notice; after the merge the group must stay welcomed.
+    const joined = await add(supergroup, later(10));
+    if (joined.kind !== "joined") throw new Error("expected joined");
+    expect(await db.system.claimWelcome(joined.groupId, later(10))).toBe(true);
+    await ingest(m.inOldGroup);
+    await expectMigrated();
+    const [only] = await groupsRows();
+    expect(only?.welcomed_at).not.toBeNull();
+    expect(await db.system.claimWelcome(GroupId.parse(only?.id), later(12))).toBe(false);
+  });
+
   it("merges a group already made for the supergroup", async () => {
     // The bot heard about the supergroup (membership) before either service message.
     await add(supergroup, later(10));

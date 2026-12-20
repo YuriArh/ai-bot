@@ -164,6 +164,9 @@ function systemStore(db: Db, forGroup: (id: GroupId) => GroupStore): SystemStore
         // active in the new one: the merged group follows the new chat.
         const reactivate =
           made?.status === "active" ? { status: "active" as const, removedAt: null } : {};
+        // Telegram can report the bot added to the supergroup before the migration, so that row
+        // may already have had its notice: the merged group keeps the mark.
+        const welcomed = made?.welcomedAt && !old.welcomedAt ? { welcomedAt: made.welcomedAt } : {};
         if (made) {
           // A row was already made for the new chat: fold it into the old group.
           await tx.update(messages).set({ groupId: old.id }).where(eq(messages.groupId, made.id));
@@ -182,6 +185,7 @@ function systemStore(db: Db, forGroup: (id: GroupId) => GroupStore): SystemStore
             previousTgChatId: fromChatId,
             type: "supergroup",
             ...reactivate,
+            ...welcomed,
           })
           .where(eq(groups.id, old.id));
       });
@@ -209,13 +213,15 @@ function systemStore(db: Db, forGroup: (id: GroupId) => GroupStore): SystemStore
 async function lockGroup(
   tx: Tx,
   chatId: TgChatId,
-): Promise<{ id: GroupId; status: "active" | "removed" } | undefined> {
+): Promise<{ id: GroupId; status: "active" | "removed"; welcomedAt: Date | null } | undefined> {
   const [row] = await tx
-    .select({ id: groups.id, status: groups.status })
+    .select({ id: groups.id, status: groups.status, welcomedAt: groups.welcomedAt })
     .from(groups)
     .where(eq(groups.tgChatId, chatId))
     .for("update");
-  return row ? { id: GroupId.parse(row.id), status: row.status } : undefined;
+  return row
+    ? { id: GroupId.parse(row.id), status: row.status, welcomedAt: row.welcomedAt }
+    : undefined;
 }
 
 async function touch(tx: Tx, groupId: GroupId, at: Date) {
