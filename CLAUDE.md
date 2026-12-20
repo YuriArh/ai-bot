@@ -18,6 +18,7 @@ pnpm format                # Biome: apply formatting, import order and safe fixe
 pnpm dev                   # server behind a Cloudflare quick tunnel, dev bot's webhook set (D40); reads .env.local
 pnpm db:start / db:stop    # local Postgres 17 + pgvector container (compose.yaml)
 pnpm db:generate / db:migrate                    # drizzle-kit migration from the schema / apply (forward only)
+pnpm db:studio                                   # Drizzle Studio on the local DB (https://local.drizzle.studio)
 pnpm --filter @ai-chat/server exec vitest run src/webhook.test.ts -t "<test name>"   # one test
 pnpm exec hono request /health apps/server/src/app.ts                            # call a route
 ```
