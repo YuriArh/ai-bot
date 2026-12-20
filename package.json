@@ -4,7 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@12.4.2",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12"
   },
   "scripts": {
     "typecheck": "pnpm -r typecheck",

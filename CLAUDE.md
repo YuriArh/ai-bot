@@ -32,6 +32,7 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/postgres` (Postgres 17
 - `createApp()` builds routes without side effects so tests use `app.request()`; `index.ts` does the wiring and `serve()`. The default export in `app.ts` exists only for Hono CLI.
 - Biome is the linter and formatter (no ESLint/Prettier). `supabase/config.jsonc` is generated and excluded from Biome.
 - Migrations go through the Supabase CLI (`supabase/migrations`).
+- Code rules per area are in `.claude/rules/` (loaded by path): `hono.md`, `react.md`.
 
 ## Architecture rules (from the plan and ADRs)
 
