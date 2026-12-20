@@ -1,3 +1,6 @@
-# Migrations run inside a transaction (dbmate default) on Postgres 17.
+# drizzle-kit migrations on Postgres 17. The migrator (packages/core/src/db/migrate.ts) runs all
+# pending files in one transaction and sets lock_timeout and statement_timeout on its connection
+# (D38), so the files themselves carry no timeouts.
 pg_version = "17"
 assume_in_transaction = true
+excluded_rules = ["require-lock-timeout", "require-statement-timeout"]

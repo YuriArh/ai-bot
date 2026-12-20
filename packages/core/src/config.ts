@@ -1,13 +1,25 @@
 import { z } from "zod";
 
-const schema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  PORT: z.coerce.number().int().positive().default(3000),
-  TELEGRAM_BOT_TOKEN: z.string().min(1).optional(),
-  TELEGRAM_WEBHOOK_SECRET: z.string().min(16).optional(),
-  DATABASE_URL: z.string().url().optional(),
-  OPENROUTER_API_KEY: z.string().min(1).optional(),
-});
+// Telegram accepts 1-256 characters of A-Z, a-z, 0-9, _ and - as a webhook secret; we ask for
+// at least 32 so it cannot be guessed.
+const webhookSecret = z.string().regex(/^[A-Za-z0-9_-]{32,256}$/);
+
+const schema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    PORT: z.coerce.number().int().positive().default(3000),
+    TELEGRAM_BOT_TOKEN: z.string().min(1).optional(),
+    TELEGRAM_WEBHOOK_SECRET: webhookSecret.optional(),
+    DATABASE_URL: z.url().optional(),
+    OPENROUTER_API_KEY: z.string().min(1).optional(),
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV !== "production") return;
+    for (const key of ["TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "DATABASE_URL"] as const) {
+      if (!env[key])
+        ctx.addIssue({ code: "custom", path: [key], message: "required in production" });
+    }
+  });
 
 export type Config = z.infer<typeof schema>;
 

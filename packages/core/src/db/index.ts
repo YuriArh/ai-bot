@@ -1,0 +1,257 @@
+import { and, eq, isNull, lte, sql } from "drizzle-orm";
+import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import { GroupId, type TgChatId } from "../ingest/ids.ts";
+import type { GroupStore, IngestStore, StoredGroup } from "../ingest/ingest.ts";
+import type { GroupChat, IncomingMessage, Person } from "../ingest/normalize.ts";
+import * as schema from "./schema.ts";
+import { groups, members, messages } from "./schema.ts";
+
+type Db = PostgresJsDatabase<typeof schema>;
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/** Jobs that work across groups on purpose: the group lifecycle and retention. */
+export interface SystemStore extends IngestStore {
+  /** Marks the notice as sent; true only for the first caller, so it is sent once. */
+  claimWelcome(id: GroupId, now: Date): Promise<boolean>;
+  /** Deletes removed groups (with their members and messages) removed at or before `cutoff`. */
+  purgeRemovedBefore(cutoff: Date): Promise<number>;
+}
+
+export type Database = {
+  /** The only way to reach one group's records. */
+  forGroup(groupId: GroupId): GroupStore;
+  system: SystemStore;
+  close(): Promise<void>;
+};
+
+/** Connects to Postgres. The driver and the query builder never leave this module. */
+export function createDb(databaseUrl: string): Database {
+  const client = postgres(databaseUrl, { max: 10, onnotice: () => {} });
+  const db = drizzle({ client, schema });
+  const forGroup = (groupId: GroupId) => groupStore(db, groupId);
+  return {
+    forGroup,
+    system: systemStore(db, forGroup),
+    close: () => client.end(),
+  };
+}
+
+function groupStore(db: Db, groupId: GroupId): GroupStore {
+  return {
+    async rename(title) {
+      await db.update(groups).set({ title }).where(eq(groups.id, groupId));
+    },
+
+    async upsertMember(p, seenAt) {
+      await db
+        .insert(members)
+        .values({ groupId, ...memberFields(p), lastSeenAt: seenAt })
+        .onConflictDoUpdate({
+          target: [members.groupId, members.tgUserId],
+          set: {
+            ...memberFields(p),
+            lastSeenAt: sql`greatest(${members.lastSeenAt}, ${seenAt.toISOString()}::timestamptz)`,
+          },
+        });
+    },
+
+    async saveMessage(m) {
+      await db.transaction(async (tx) => {
+        await tx.insert(messages).values(messageRow(groupId, m)).onConflictDoNothing();
+        await touch(tx, groupId, m.sentAt);
+      });
+    },
+
+    async applyEdit(m) {
+      await db
+        .insert(messages)
+        .values(messageRow(groupId, m))
+        .onConflictDoUpdate({
+          target: [messages.groupId, messages.tgChatId, messages.msgId],
+          set: { text: m.text, editedAt: m.editedAt },
+        });
+    },
+  };
+}
+
+function systemStore(db: Db, forGroup: (id: GroupId) => GroupStore): SystemStore {
+  async function findGroup(chatId: TgChatId): Promise<StoredGroup | undefined> {
+    const [row] = await db
+      .select({
+        id: groups.id,
+        status: groups.status,
+        removedAt: groups.removedAt,
+        joinedAt: groups.joinedAt,
+      })
+      .from(groups)
+      .where(eq(groups.tgChatId, chatId));
+    return row ? toStoredGroup(row) : undefined;
+  }
+
+  return {
+    group: forGroup,
+
+    findGroup,
+
+    async createGroup(chat, addedBy, at) {
+      const [row] = await db
+        .insert(groups)
+        .values(newGroup(chat, addedBy, at))
+        .onConflictDoNothing({ target: groups.tgChatId })
+        .returning({ id: groups.id });
+      if (row) return GroupId.parse(row.id);
+      // Another delivery of the same update created it a moment ago.
+      const existing = await findGroup(chat.chatId);
+      if (!existing) throw new Error("group insert conflicted but the group is missing");
+      return existing.id;
+    },
+
+    async restoreGroup(id, chat, at) {
+      await db
+        .update(groups)
+        .set({
+          ...chatFields(chat),
+          status: "active",
+          removedAt: null,
+          welcomedAt: null,
+          joinedAt: at,
+        })
+        .where(eq(groups.id, id));
+    },
+
+    async replaceExpiredGroup(id, chat, addedBy, at) {
+      return db.transaction(async (tx) => {
+        await tx.delete(groups).where(eq(groups.id, id));
+        const [row] = await tx
+          .insert(groups)
+          .values(newGroup(chat, addedBy, at))
+          .returning({ id: groups.id });
+        if (!row) throw new Error("insert returned no row");
+        return GroupId.parse(row.id);
+      });
+    },
+
+    async markRemoved(id, at) {
+      await db
+        .update(groups)
+        .set({ status: "removed", removedAt: at })
+        .where(and(eq(groups.id, id), eq(groups.status, "active")));
+    },
+
+    async migrateChat(fromChatId, toChatId) {
+      await db.transaction(async (tx) => {
+        const old = await lockGroup(tx, fromChatId);
+        if (!old) return; // Already migrated, or the bot never had this group.
+        const made = await lockGroup(tx, toChatId);
+        if (made) {
+          // A row was already made for the new chat: fold it into the old group.
+          await tx.update(messages).set({ groupId: old }).where(eq(messages.groupId, made));
+          await tx.execute(sql`
+            insert into members (group_id, tg_user_id, first_name, last_name, username, is_bot, last_seen_at)
+            select ${old}, tg_user_id, first_name, last_name, username, is_bot, last_seen_at
+            from members where group_id = ${made}
+            on conflict (group_id, tg_user_id) do update
+              set last_seen_at = greatest(members.last_seen_at, excluded.last_seen_at)`);
+          await tx.delete(groups).where(eq(groups.id, made));
+        }
+        await tx
+          .update(groups)
+          .set({ tgChatId: toChatId, previousTgChatId: fromChatId, type: "supergroup" })
+          .where(eq(groups.id, old));
+      });
+    },
+
+    async claimWelcome(id, now) {
+      const rows = await db
+        .update(groups)
+        .set({ welcomedAt: now })
+        .where(and(eq(groups.id, id), eq(groups.status, "active"), isNull(groups.welcomedAt)))
+        .returning({ id: groups.id });
+      return rows.length === 1;
+    },
+
+    async purgeRemovedBefore(cutoff) {
+      const rows = await db
+        .delete(groups)
+        .where(and(eq(groups.status, "removed"), lte(groups.removedAt, cutoff)))
+        .returning({ id: groups.id });
+      return rows.length;
+    },
+  };
+}
+
+async function lockGroup(tx: Tx, chatId: TgChatId): Promise<GroupId | undefined> {
+  const [row] = await tx
+    .select({ id: groups.id })
+    .from(groups)
+    .where(eq(groups.tgChatId, chatId))
+    .for("update");
+  return row ? GroupId.parse(row.id) : undefined;
+}
+
+async function touch(tx: Tx, groupId: GroupId, at: Date) {
+  await tx
+    .update(groups)
+    .set({
+      lastMessageAt: sql`greatest(${groups.lastMessageAt}, ${at.toISOString()}::timestamptz)`,
+    })
+    .where(eq(groups.id, groupId));
+}
+
+function toStoredGroup(row: {
+  id: number;
+  status: "active" | "removed";
+  removedAt: Date | null;
+  joinedAt: Date;
+}): StoredGroup {
+  const state =
+    row.status === "removed" && row.removedAt
+      ? { status: "removed" as const, removedAt: row.removedAt }
+      : { status: "active" as const };
+  return { id: GroupId.parse(row.id), state, joinedAt: row.joinedAt };
+}
+
+function chatFields(chat: GroupChat) {
+  return { title: chat.title, type: chat.type, isForum: chat.isForum };
+}
+
+function newGroup(chat: GroupChat, addedBy: Person, at: Date) {
+  return {
+    ...chatFields(chat),
+    tgChatId: chat.chatId,
+    addedByTgUserId: addedBy.tgUserId,
+    status: "active" as const,
+    joinedAt: at,
+  };
+}
+
+function memberFields(p: Person) {
+  return {
+    tgUserId: p.tgUserId,
+    firstName: p.firstName,
+    lastName: p.lastName,
+    username: p.username,
+    isBot: p.isBot,
+  };
+}
+
+function messageRow(groupId: GroupId, m: IncomingMessage) {
+  const author =
+    m.author.kind === "user"
+      ? { tgUserId: m.author.user.tgUserId, senderChatId: null, senderChatTitle: null }
+      : { tgUserId: null, senderChatId: m.author.senderChatId, senderChatTitle: m.author.title };
+  return {
+    groupId,
+    tgChatId: m.chatId,
+    msgId: m.msgId,
+    ...author,
+    sentAt: m.sentAt,
+    editedAt: m.editedAt,
+    text: m.text,
+    replyToMsgId: m.replyToMsgId,
+    threadId: m.threadId,
+    isTopicMessage: m.isTopicMessage,
+    isAutomaticForward: m.isAutomaticForward,
+  };
+}

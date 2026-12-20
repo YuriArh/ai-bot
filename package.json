@@ -16,15 +16,13 @@
     "format": "biome check --write .",
     "db:start": "docker compose up -d --wait db",
     "db:stop": "docker compose stop db",
-    "db:migrate": "dbmate --env-file .env.local --migrations-dir db/migrations --no-dump-schema up",
-    "db:rollback": "dbmate --env-file .env.local --migrations-dir db/migrations --no-dump-schema rollback",
-    "db:new": "dbmate --migrations-dir db/migrations new"
+    "db:generate": "pnpm --filter @ai-chat/core exec drizzle-kit generate",
+    "db:migrate": "pnpm --filter @ai-chat/core exec tsx --env-file-if-exists=../../.env.local src/db/migrate-cli.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@hono/cli": "1.0.1",
     "@types/node": "^26.6.12",
-    "dbmate": "2.39.0",
     "lefthook": "2.3.3",
     "squawk-cli": "2.75.0",
     "tsx": "^4.23.16",

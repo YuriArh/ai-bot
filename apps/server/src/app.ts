@@ -1,8 +1,33 @@
+import { type Bot, webhookCallback } from "grammy";
 import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
+import type { Log } from "./log.ts";
+
+export type AppDeps = {
+  /** The Telegram webhook is mounted only with a bot and its secret: no secret, no route. */
+  webhook?: { bot: Bot; secret: string };
+  log?: Log;
+};
 
 /** HTTP routes. Built without side effects so tests can call app.request(). */
-export function createApp() {
-  return new Hono().get("/health", (c) => c.json({ status: "ok" }));
+export function createApp(deps: AppDeps = {}) {
+  const health = new Hono().get("/health", (c) => c.json({ status: "ok" }));
+  const app = new Hono().route("/", health);
+
+  if (deps.webhook) {
+    const { bot, secret } = deps.webhook;
+    // grammY compares the secret header in constant time and answers 401 when it is wrong.
+    app.post("/telegram/webhook", webhookCallback(bot, "hono", { secretToken: secret }));
+  }
+
+  app.onError((err, c) => {
+    if (err instanceof HTTPException) return err.getResponse();
+    deps.log?.("http.error", { error: err });
+    // Telegram retries the update; that is what we want while the database is down.
+    return c.json({ title: "Internal Server Error", status: 500 }, 500);
+  });
+
+  return app;
 }
 
 export type AppType = ReturnType<typeof createApp>;
