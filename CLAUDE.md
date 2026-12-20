@@ -1,0 +1,51 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+@AGENTS.md
+
+## What this is
+
+A Telegram bot that stores a group chat's messages, labels them into cards (decisions, facts, disputes), and answers questions about the chat in the group (`/решения`) and in a Telegram mini-app opened from the private chat with the bot. Status: phase 1 of `docs/plan/bot-system-plan.md` (scaffold and ingestion); only `/health` exists so far.
+
+The owner writes in Russian: reply in Russian, and write docs in Russian.
+
+## Commands
+
+```sh
+pnpm check                 # typecheck + Biome + tests: run before every commit (it must exit 0)
+pnpm format                # Biome: apply formatting, import order and safe fixes
+pnpm dev                   # server with tsx watch, reads .env.local
+pnpm db:start / db:stop    # local Supabase: Postgres + Studio only (http://127.0.0.1:54323)
+pnpm --filter @ai-chat/server exec vitest run src/app.test.ts -t "<test name>"   # one test
+pnpm exec hono request /health apps/server/src/app.ts                            # call a route
+pnpm exec supabase <cmd>   # Supabase CLI is a dev dependency (no global install)
+```
+
+Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/postgres` (Postgres 17, pgvector 0.8.2), set as `DATABASE_URL` in `.env.local`.
+
+## Layout and conventions
+
+- pnpm workspace: `apps/server` (Hono HTTP + grammY bot + timers, one process), `packages/core` (shared code, env config), later `apps/miniapp` (React + Vite, phase 3) and `apps/landing` (last).
+- Packages are consumed as TypeScript source: `@ai-chat/core` exports `./src/index.ts`, imports use `.ts` extensions (`allowImportingTsExtensions`, `verbatimModuleSyntax`), nothing is built; `tsx` runs it. TypeScript 7, strict with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
+- Env goes through `loadConfig()` in `packages/core/src/config.ts` (zod). Errors name the bad variables, never their values. Add new variables there.
+- `createApp()` builds routes without side effects so tests use `app.request()`; `index.ts` does the wiring and `serve()`. The default export in `app.ts` exists only for Hono CLI.
+- Biome is the linter and formatter (no ESLint/Prettier). `supabase/config.jsonc` is generated and excluded from Biome.
+- Migrations go through the Supabase CLI (`supabase/migrations`).
+
+## Architecture rules (from the plan and ADRs)
+
+Read `docs/plan/bot-system-plan.md` (decisions D1–D36, phases, data model, tests 1–25), `docs/architecture/README.md` and `docs/adr/` before changing design. A change of design is a new ADR, not an edit of an accepted one.
+
+- One persistent process: webhook with `secret_token` in production, long polling in dev; a timer labels chunks once a conversation goes quiet; answers go through a `questions` table with an in-memory queue (≤3), and unfinished questions resume after restart.
+- Every data access is scoped by group through `forGroup(groupId)`. `group_id` comes only from the verified route, never from the model or request body.
+- Mini-app auth: Telegram `initData` checked on every request (`Authorization: tma <initData>`), plus `getChatMember` (5-minute cache). No sessions.
+- Search: Postgres full-text (`russian`) top-20 + exact per-group vector search top-20 (no HNSW in v1), merged with RRF, top-10 to the agent. Store `embedding_model` with every vector and never mix models.
+- The agent has five read-only tools. A card counts only if it cites a new message. Sources are quotes with author and date; supergroups also get a message link (basic groups have none, and a supergroup migration changes the chat id).
+- LLM and embeddings via Vercel AI SDK + OpenRouter, with providers that neither train on nor store data (`data_collection: "deny"`, `zdr: true`).
+
+## Owner's rules
+
+- Secrets live in `.env.local` (gitignored), put there by the owner; never ask for them in chat. Production keys never enter this checkout.
+- Anything touching real chats, real users or the owner's chat export (`data/`, gitignored) runs only after the owner says «го».
+- Use the dev bot with privacy mode disabled before it is added to a group; the production bot comes in phase 4.
