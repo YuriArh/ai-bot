@@ -1,6 +1,7 @@
 // Composition root: reads config, connects, wires adapters to use cases and serves.
 // Updates come by webhook in production and by long polling in development (D41).
-import { createDb, loadConfig } from "@ai-chat/core";
+import { createDb } from "@ai-chat/db";
+import { loadConfig } from "@ai-chat/env";
 import { serve } from "@hono/node-server";
 import { Api } from "grammy";
 import { type AppDeps, createApp } from "./app.ts";

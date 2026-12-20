@@ -1,15 +1,14 @@
 // Ingestion against the real database: tests 5, 6, 7 and the update-order cases of the plan.
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { GroupId } from "../ingest/ids.ts";
-import { ingestUpdate } from "../ingest/ingest.ts";
-import { expiryCutoff } from "../ingest/lifecycle.ts";
+
+import { expiryCutoff, GroupId, ingestUpdate } from "@ai-chat/domain";
 import {
   botMembership,
   editedMessage,
   GROUP_ANONYMOUS_BOT,
   migration,
   textMessage,
-} from "../testing/updates.ts";
+} from "@ai-chat/domain/testing";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { openTestDb } from "./testing.ts";
 
 const db = openTestDb();

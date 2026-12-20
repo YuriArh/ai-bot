@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!docs", "!.claude", "!db/migrations"]
+    "includes": ["**", "!docs", "!.claude", "!packages/db/migrations"]
   },
   "formatter": {
     "enabled": true,
@@ -29,10 +29,10 @@
                   "drizzle-orm",
                   "drizzle-orm/**",
                   "postgres",
-                  "**/db/**",
-                  "!./db/index.ts"
+                  "@ai-chat/db/src/**",
+                  "**/db/src/**"
                 ],
-                "message": "Database access lives in packages/core/src/db: use createDb() and forGroup() from @ai-chat/core (D39)."
+                "message": "Database access lives in packages/db: use createDb() and forGroup() from @ai-chat/db (D39)."
               }
             ]
           }
@@ -55,7 +55,7 @@
   },
   "overrides": [
     {
-      "includes": ["packages/core/src/db/**"],
+      "includes": ["packages/db/**"],
       "linter": {
         "rules": {
           "style": {

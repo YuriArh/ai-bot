@@ -1,6 +1,6 @@
-import { ingestUpdate } from "@ai-chat/core";
-import { openTestDb } from "@ai-chat/core/testing";
-import { botMembership } from "@ai-chat/core/testing/updates";
+import { openTestDb } from "@ai-chat/db/testing";
+import { ingestUpdate } from "@ai-chat/domain";
+import { botMembership } from "@ai-chat/domain/testing";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Background } from "./bot/bot.ts";
 import { PURGE_EVERY_MS, startPurge } from "./jobs.ts";

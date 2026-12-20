@@ -1,8 +1,8 @@
 // Test 1: forGroup(A) never reads or changes group B.
+
+import type { GroupStore, IncomingMessage, Person } from "@ai-chat/domain";
+import { type GroupId, TgChatId, TgMessageId, TgUserId } from "@ai-chat/domain";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { type GroupId, TgChatId, TgMessageId, TgUserId } from "../ingest/ids.ts";
-import type { GroupStore } from "../ingest/ingest.ts";
-import type { IncomingMessage, Person } from "../ingest/normalize.ts";
 import { openTestDb } from "./testing.ts";
 
 const db = openTestDb();

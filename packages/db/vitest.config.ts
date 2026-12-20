@@ -14,7 +14,7 @@ export default defineConfig({
         test: {
           name: "db",
           include: ["src/**/*.db.test.ts"],
-          globalSetup: ["./src/db/testing.ts"],
+          globalSetup: ["./src/testing.ts"],
           // Every file empties the same tables: run them one at a time.
           fileParallelism: false,
         },

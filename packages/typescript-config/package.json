@@ -1,0 +1,7 @@
+{
+  "name": "@ai-chat/typescript-config",
+  "private": true,
+  "exports": {
+    "./base.json": "./base.json"
+  }
+}

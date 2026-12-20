@@ -5,7 +5,7 @@ pre-commit:
     - name: secrets
       run: gitleaks git --pre-commit --staged --redact --no-banner
     - name: migrations
-      glob: "db/migrations/*.sql"
+      glob: "packages/db/migrations/*.sql"
       run: pnpm exec squawk {staged_files}
     - name: check
       run: pnpm check

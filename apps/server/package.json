@@ -9,13 +9,16 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ai-chat/core": "workspace:*",
+    "@ai-chat/db": "workspace:*",
+    "@ai-chat/domain": "workspace:*",
+    "@ai-chat/env": "workspace:*",
     "@hono/node-server": "^2.1.13",
     "grammy": "^1.48.0",
     "hono": "^5.0.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@ai-chat/typescript-config": "workspace:*",
     "tsx": "^4.23.16"
   }
 }

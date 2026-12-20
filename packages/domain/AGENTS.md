@@ -1,0 +1,8 @@
+# packages/domain (@ai-chat/domain)
+
+The domain and its use cases (root `AGENTS.md`, Engineering principles): types and rules of each context, in one folder per context. `ingest/` now: Telegram update parsing (zod), `normalize` to a decision, the group lifecycle rules, and the `ingestUpdate` use case over the store interfaces it owns (`IngestStore`, `GroupStore`). Labeling and answering join in phase 2.
+
+- Pure: no database, Hono, grammY or AI SDK. The only runtime dependency is zod; `@ai-chat/db` implements the interfaces, the server wires them. Biome's import restriction and the missing dependencies keep it that way.
+- Ids that are easy to mix up are branded zod types (`ids.ts`), parsed at the edge.
+- Tests need no database or network (`*.test.ts`). Fake updates for every package's tests: `@ai-chat/domain/testing`.
+- `index.ts` exports what other packages use; nothing else leaves the package.

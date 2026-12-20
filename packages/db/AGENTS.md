@@ -1,13 +1,13 @@
-# Database: Postgres 17 + pgvector, Drizzle ORM (D37, D38; ADR-0008, ADR-0009)
+# packages/db (@ai-chat/db): Postgres 17 + pgvector, Drizzle ORM (D37, D38; ADR-0008, ADR-0009)
 
-Applies to migrations here and to every SQL query in the codebase (data access lives in `packages/core/src/db/`).
+Applies to migrations here (`migrations/`) and to every SQL query in the codebase: data access lives only in this package. It implements the store interfaces of `@ai-chat/domain` and exports `createDb` plus types; test helpers are `@ai-chat/db/testing`.
 
 ## Migrations (drizzle-kit)
 
-- The schema is `packages/core/src/db/schema.ts`. Change it, then `pnpm db:generate` writes the SQL migration into `db/migrations` (with `meta/`); commit both. Apply with `pnpm db:migrate`. Local DB: `pnpm db:start` (container from `compose.yaml`).
+- The schema is `packages/db/src/schema.ts`. Change it, then `pnpm db:generate` writes the SQL migration into `packages/db/migrations` (with `meta/`); commit both. Apply with `pnpm db:migrate`. Local DB: `pnpm db:start` (container from `compose.yaml`).
 - Forward only: no rollback. A mistake is fixed by a new migration. Never edit or regenerate a migration that has been committed.
 - drizzle-kit asks about renames interactively, and agents cannot answer: write renames by hand with `pnpm db:generate --custom --name=<name>`, as for extensions (`create extension`).
-- The migrator (`packages/core/src/db/migrate.ts`) runs all new files in one transaction with `lock_timeout` 5 s and `statement_timeout` 60 s on its connection; files carry no timeouts. squawk (`.squawk.toml`) lints migrations in the pre-commit hook; run `pnpm exec squawk db/migrations/<file>.sql` yourself first.
+- The migrator (`packages/db/src/migrate.ts`) runs all new files in one transaction with `lock_timeout` 5 s and `statement_timeout` 60 s on its connection; files carry no timeouts. squawk (`.squawk.toml`) lints migrations in the pre-commit hook; run `pnpm exec squawk db/migrations/<file>.sql` yourself first.
 - snake_case names, plural table names, `bigint` identity keys, `timestamptz` only.
 
 ## Schema conventions
@@ -22,12 +22,12 @@ Applies to migrations here and to every SQL query in the codebase (data access l
 ## Queries (Drizzle + postgres.js)
 
 - The Drizzle query builder, or Drizzle's `sql` tagged template for what it cannot express. No string-built SQL; `sql.unsafe`/`sql.raw` only for fixed identifiers, never for values.
-- The driver, Drizzle and the schema are imported only inside `packages/core/src/db/` (Biome `noRestrictedImports`, checked by `boundary.test.ts`). `createDb(url)` returns `forGroup(groupId)`, whose every method is scoped by `group_id`, and `system`: named jobs that work across groups on purpose (group lifecycle, retention, later the labelling timer). No raw handle leaves the module.
+- The driver, Drizzle and the schema are imported only inside `packages/db/` (Biome `noRestrictedImports`, checked by `boundary.test.ts`). `createDb(url)` returns `forGroup(groupId)`, whose every method is scoped by `group_id`, and `system`: named jobs that work across groups on purpose (group lifecycle, retention, later the labelling timer). No raw handle leaves the module.
 - A new `forGroup` method gets a case in `for-group.db.test.ts`; the test fails until it does.
 - Labelling takes work with `for update skip locked`. A card is written in the same transaction as the check that it cites a new message.
 - No RLS: only the server connects, with its own non-superuser role.
 
 ## Tests and environments
 
-- SQL tests run against the local container in separate databases (`ai_chat_test` for core, `ai_chat_server_test` for the server), recreated by migrations in vitest's global setup; never against any shared or production database. Test files that use a database run one at a time. `pnpm check` needs the container (`pnpm db:start`).
+- SQL tests run against the local container in separate databases (`ai_chat_test` for this package, `ai_chat_server_test` for the server), recreated by migrations in vitest's global setup; never against any shared or production database. Test files that use a database run one at a time. `pnpm check` needs the container (`pnpm db:start`).
 - `.env.local` holds the local `DATABASE_URL` and the dev bot's token. A production connection string never goes in this checkout.

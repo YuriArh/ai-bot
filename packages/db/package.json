@@ -1,25 +1,25 @@
 {
-  "name": "@ai-chat/core",
+  "name": "@ai-chat/db",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/db/testing.ts",
-    "./testing/updates": "./src/testing/updates.ts"
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
   },
   "dependencies": {
+    "@ai-chat/domain": "workspace:*",
+    "@ai-chat/env": "workspace:*",
     "drizzle-orm": "0.45.4",
-    "postgres": "4.3.0",
-    "zod": "^4.6.7"
+    "postgres": "4.3.0"
   },
   "devDependencies": {
+    "@ai-chat/typescript-config": "workspace:*",
     "@types/node": "^26.6.12",
     "drizzle-kit": "0.31.11",
-    "tsx": "^4.23.16",
-    "vitest": "^5.1.2"
+    "tsx": "^4.23.16"
   }
 }

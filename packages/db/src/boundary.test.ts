@@ -1,12 +1,12 @@
-// Test 1, the lint half: only packages/core/src/db may reach the driver, Drizzle or the schema,
-// and @ai-chat/core exports no raw database handle.
+// Test 1, the lint half: only packages/db may reach the driver, Drizzle or the schema,
+// and @ai-chat/db exports no raw database handle.
 import { execFileSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import * as core from "../index.ts";
+import * as db from "./index.ts";
 
-const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const root = fileURLToPath(new URL("../../../", import.meta.url));
 const biome = `${root}node_modules/.bin/biome`;
 
 /** Lints a one-line file at `dir` and says whether the import restriction fired. */
@@ -30,24 +30,22 @@ describe("database boundary", () => {
     'import { sql } from "drizzle-orm";',
     'import { pgTable } from "drizzle-orm/pg-core";',
     'import postgres from "postgres";',
-    'import { groups } from "../db/schema.ts";',
+    'import { groups } from "../../db/src/schema.ts";',
   ];
 
-  it("blocks the driver, Drizzle and the schema outside src/db", () => {
-    for (const dir of ["apps/server/src", "packages/core/src/ingest"]) {
+  it("blocks the driver, Drizzle and the schema outside packages/db", () => {
+    for (const dir of ["apps/server/src", "packages/domain/src/ingest"]) {
       for (const line of forbidden) expect(restricted(dir, line), `${dir}: ${line}`).toBe(true);
     }
   });
 
-  it("allows them inside src/db", () => {
+  it("allows them inside packages/db", () => {
     for (const line of forbidden) {
-      expect(restricted("packages/core/src/db", line), line).toBe(false);
+      expect(restricted("packages/db/src", line), line).toBe(false);
     }
   });
 
   it("exports only what the server needs, no query handle", () => {
-    expect(Object.keys(core).sort()).toEqual(
-      ["createDb", "expiryCutoff", "ingestUpdate", "loadConfig"].sort(),
-    );
+    expect(Object.keys(db)).toEqual(["createDb"]);
   });
 });

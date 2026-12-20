@@ -3,10 +3,10 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
-const migrationsFolder = fileURLToPath(new URL("../../../../db/migrations", import.meta.url));
+const migrationsFolder = fileURLToPath(new URL("../migrations", import.meta.url));
 
 /**
- * Applies pending migrations from db/migrations in one transaction. The timeouts live on the
+ * Applies pending migrations from packages/db/migrations in one transaction. The timeouts live on the
  * connection, so a migration waiting on a lock fails fast instead of blocking the bot (D38).
  */
 export async function runMigrations(databaseUrl: string): Promise<void> {

@@ -16,9 +16,9 @@
     "format": "biome check --write .",
     "db:start": "docker compose up -d --wait db",
     "db:stop": "docker compose stop db",
-    "db:generate": "pnpm --filter @ai-chat/core exec drizzle-kit generate",
-    "db:studio": "pnpm --filter @ai-chat/core exec node --env-file-if-exists=../../.env.local node_modules/drizzle-kit/bin.cjs studio",
-    "db:migrate": "pnpm --filter @ai-chat/core exec tsx --env-file-if-exists=../../.env.local src/db/migrate-cli.ts"
+    "db:generate": "pnpm --filter @ai-chat/db exec drizzle-kit generate",
+    "db:studio": "pnpm --filter @ai-chat/db exec node --env-file-if-exists=../../.env.local node_modules/drizzle-kit/bin.cjs studio",
+    "db:migrate": "pnpm --filter @ai-chat/db exec tsx --env-file-if-exists=../../.env.local src/migrate-cli.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

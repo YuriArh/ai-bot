@@ -1,4 +1,4 @@
-# drizzle-kit migrations on Postgres 17. The migrator (packages/core/src/db/migrate.ts) runs all
+# drizzle-kit migrations on Postgres 17. The migrator (packages/db/src/migrate.ts) runs all
 # pending files in one transaction and sets lock_timeout and statement_timeout on its connection
 # (D38), so the files themselves carry no timeouts.
 pg_version = "17"

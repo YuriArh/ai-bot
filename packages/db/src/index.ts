@@ -1,9 +1,15 @@
+import type {
+  GroupChat,
+  GroupStore,
+  IncomingMessage,
+  IngestStore,
+  Person,
+  StoredGroup,
+} from "@ai-chat/domain";
+import { GroupId, type TgChatId } from "@ai-chat/domain";
 import { and, eq, isNull, lte, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { GroupId, type TgChatId } from "../ingest/ids.ts";
-import type { GroupStore, IngestStore, StoredGroup } from "../ingest/ingest.ts";
-import type { GroupChat, IncomingMessage, Person } from "../ingest/normalize.ts";
 import * as schema from "./schema.ts";
 import { groups, members, messages } from "./schema.ts";
 

@@ -1,0 +1,5 @@
+{
+  "extends": "@ai-chat/typescript-config/base.json",
+  "compilerOptions": { "allowImportingTsExtensions": true },
+  "include": ["src"]
+}

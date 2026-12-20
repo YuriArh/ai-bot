@@ -1,4 +1,5 @@
-import { type Database, ingestUpdate } from "@ai-chat/core";
+import type { Database } from "@ai-chat/db";
+import { ingestUpdate } from "@ai-chat/domain";
 import { Bot, type BotConfig, type Context } from "grammy";
 import type { Log } from "../log.ts";
 import { NOTICE } from "./notice.ts";

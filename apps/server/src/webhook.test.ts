@@ -1,7 +1,7 @@
 // Tests 4 and 8: the webhook route, with a real database and a fake Telegram API (no network).
-import { createDb, type Database } from "@ai-chat/core";
-import { openTestDb } from "@ai-chat/core/testing";
-import { botMembership, textMessage } from "@ai-chat/core/testing/updates";
+import { createDb, type Database } from "@ai-chat/db";
+import { openTestDb } from "@ai-chat/db/testing";
+import { botMembership, textMessage } from "@ai-chat/domain/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 import { Background, createBot } from "./bot/bot.ts";

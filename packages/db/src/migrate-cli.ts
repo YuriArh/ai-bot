@@ -1,5 +1,5 @@
 // `pnpm db:migrate`: applies migrations to DATABASE_URL from .env.local.
-import { loadConfig } from "../config.ts";
+import { loadConfig } from "@ai-chat/env";
 import { runMigrations } from "./migrate.ts";
 
 const { DATABASE_URL } = loadConfig();

@@ -1,4 +1,5 @@
-import { type Database, expiryCutoff } from "@ai-chat/core";
+import type { Database } from "@ai-chat/db";
+import { expiryCutoff } from "@ai-chat/domain";
 import type { Background } from "./bot/bot.ts";
 import type { Log } from "./log.ts";
 

@@ -27,13 +27,18 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disabl
 
 ## Layout and conventions
 
-- pnpm workspace with Turborepo (D42, `turbo.json`): `typecheck`, `test` and `dev` of the packages run through `turbo run` (cached, parallel; a `transit` task carries changes in `core` to `server`); Biome, the hook test and `db:*` stay root scripts. A test input outside a package must be listed in the task's `inputs`, or the cache goes stale. Packages: `apps/server` (Hono HTTP + grammY bot + timers, one process), `packages/core` (shared code, env config), later `apps/miniapp` (React + Vite, phase 3) and `apps/landing` (last).
-- Packages are consumed as TypeScript source: `@ai-chat/core` exports `./src/index.ts`, imports use `.ts` extensions (`allowImportingTsExtensions`, `verbatimModuleSyntax`), nothing is built; `tsx` runs it. TypeScript 7, strict with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
-- Env goes through `loadConfig()` in `packages/core/src/config.ts` (zod). Errors name the bad variables, never their values. Add new variables there.
+- pnpm workspace with Turborepo (D42, `turbo.json`): `typecheck`, `test` and `dev` of the packages run through `turbo run` (cached, parallel; a `transit` task carries a change in a package to the packages that depend on it); Biome, the hook test and `db:*` stay root scripts. A test input outside its package must be listed in the task's `inputs`, or the cache goes stale.
+- Packages (D43, ADR-0013); dependencies point inward:
+  - `apps/server`: Hono HTTP + grammY bot + timers, one process; the composition root. Later `apps/miniapp` (React + Vite, phase 3) and `apps/landing` (last).
+  - `packages/domain` (`@ai-chat/domain`): types, rules and use cases, pure; one folder per context (`ingest/` now, labeling and answering in phase 2). Fake Telegram updates: `@ai-chat/domain/testing`.
+  - `packages/db` (`@ai-chat/db`): the only code that touches the database (schema, `createDb` with `forGroup`/`system`, migrator, `migrations/`); implements the domain's store interfaces. Test databases: `@ai-chat/db/testing`.
+  - `packages/env` (`@ai-chat/env`): `loadConfig()` (zod). Errors name the bad variables, never their values. Add new variables there.
+  - `packages/typescript-config`: the shared `base.json` every `tsconfig.json` extends.
+- Packages are consumed as TypeScript source: each exports `./src/index.ts`, imports use `.ts` extensions (`allowImportingTsExtensions`, `verbatimModuleSyntax`), nothing is built; `tsx` runs it. TypeScript 7, strict with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
 - `createApp()` builds routes without side effects so tests use `app.request()`; `index.ts` does the wiring and `serve()`. The default export in `app.ts` exists only for Hono CLI.
 - Biome is the linter and formatter (no ESLint/Prettier).
-- Plain Postgres, no Supabase (D37, ADR-0008); Drizzle ORM and drizzle-kit migrations (D38, ADR-0009). Database code only in `packages/core/src/db/`; the ingestion domain in `packages/core/src/ingest/`.
-- Code rules per area live in folder `AGENTS.md` files, each with a `CLAUDE.md` that imports it: `apps/server` (Hono 5), `apps/miniapp` (React), `db` (migrations and SQL; also imported by `packages/core`).
+- Plain Postgres, no Supabase (D37, ADR-0008); Drizzle ORM and drizzle-kit migrations (D38, ADR-0009).
+- Code rules per area live in folder `AGENTS.md` files, each with a `CLAUDE.md` that imports it: `apps/server` (Hono 5), `apps/miniapp` (React), `packages/domain` (pure domain), `packages/db` (migrations and SQL).
 
 ## Standards, hooks and subagents
 
@@ -43,7 +48,7 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disabl
 
 ## Architecture rules (from the plan and ADRs)
 
-Read `docs/plan/bot-system-plan.md` (decisions D1–D42, phases, data model, tests 1–25), `docs/architecture/README.md` and `docs/adr/` before changing design. A change of design is a new ADR, not an edit of an accepted one.
+Read `docs/plan/bot-system-plan.md` (decisions D1–D43, phases, data model, tests 1–25), `docs/architecture/README.md` and `docs/adr/` before changing design. A change of design is a new ADR, not an edit of an accepted one.
 
 - One persistent process: webhook with `secret_token` and `max_connections = 1` in production, long polling in dev (D41); a timer labels chunks once a conversation goes quiet; answers go through a `questions` table with an in-memory queue (≤3), and unfinished questions resume after restart.
 - Every data access is scoped by group through `forGroup(groupId)`. `group_id` comes only from the verified route, never from the model or request body.

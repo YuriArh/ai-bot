@@ -1,0 +1,18 @@
+{
+  "name": "@ai-chat/env",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@ai-chat/typescript-config": "workspace:*"
+  }
+}
