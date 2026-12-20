@@ -1,7 +1,7 @@
 # ADR-0010: Webhook и при разработке, через быстрый туннель Cloudflare
 
 ## Статус
-Принято 2026-12-20 (D40). Заменяет long polling при разработке из D33; в production — webhook, как и было.
+Заменено ADR-0011 (D41) 2026-12-20: при разработке — long polling. Из этого решения остаётся `max_connections = 1` для webhook в production. Было: принято 2026-12-20 (D40). Заменяет long polling при разработке из D33; в production — webhook, как и было.
 
 ## Контекст
 При long polling код приёма при разработке и в production разный: в production его вызывает маршрут webhook с проверкой секрета. Ошибки маршрута, секрета и ответа Telegram видны только в production.

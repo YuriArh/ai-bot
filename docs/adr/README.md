@@ -13,6 +13,7 @@
 | [0007](0007-read-only-agent-tools.md) | Агент: пять инструментов только для чтения | Принято | D29 |
 | [0008](0008-plain-postgres-no-supabase.md) | Обычный Postgres вместо Supabase | Принято; пункт о dbmate заменён ADR-0009 | D37 |
 | [0009](0009-drizzle-migrations.md) | Drizzle ORM и миграции drizzle-kit вместо dbmate | Принято | D38, D39 |
-| [0010](0010-dev-webhook-tunnel.md) | Webhook и при разработке, через быстрый туннель Cloudflare | Принято | D40 |
+| [0010](0010-dev-webhook-tunnel.md) | Webhook и при разработке, через быстрый туннель Cloudflare | Заменено ADR-0011 | D40 |
+| [0011](0011-dev-long-polling.md) | Long polling при разработке | Принято | D41 |
 
 Новое решение — новый файл со следующим номером. Отменённое не удаляется: статус «Заменено ADR-…».

@@ -15,7 +15,7 @@ The owner writes in Russian: reply in Russian, and write docs in Russian.
 ```sh
 pnpm check                 # typecheck + Biome + tests: run before every commit (it must exit 0; needs pnpm db:start)
 pnpm format                # Biome: apply formatting, import order and safe fixes
-pnpm dev                   # server behind a Cloudflare quick tunnel, dev bot's webhook set (D40); reads .env.local
+pnpm dev                   # server in watch mode, dev bot by long polling (D41); reads .env.local
 pnpm db:start / db:stop    # local Postgres 17 + pgvector container (compose.yaml)
 pnpm db:generate / db:migrate                    # drizzle-kit migration from the schema / apply (forward only)
 pnpm db:studio                                   # Drizzle Studio on the local DB (https://local.drizzle.studio)
@@ -43,9 +43,9 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disabl
 
 ## Architecture rules (from the plan and ADRs)
 
-Read `docs/plan/bot-system-plan.md` (decisions D1–D40, phases, data model, tests 1–25), `docs/architecture/README.md` and `docs/adr/` before changing design. A change of design is a new ADR, not an edit of an accepted one.
+Read `docs/plan/bot-system-plan.md` (decisions D1–D41, phases, data model, tests 1–25), `docs/architecture/README.md` and `docs/adr/` before changing design. A change of design is a new ADR, not an edit of an accepted one.
 
-- One persistent process: webhook with `secret_token` in production and in dev (quick tunnel, `max_connections = 1`, D40); a timer labels chunks once a conversation goes quiet; answers go through a `questions` table with an in-memory queue (≤3), and unfinished questions resume after restart.
+- One persistent process: webhook with `secret_token` and `max_connections = 1` in production, long polling in dev (D41); a timer labels chunks once a conversation goes quiet; answers go through a `questions` table with an in-memory queue (≤3), and unfinished questions resume after restart.
 - Every data access is scoped by group through `forGroup(groupId)`. `group_id` comes only from the verified route, never from the model or request body.
 - Mini-app auth: Telegram `initData` checked on every request (`Authorization: tma <initData>`), plus `getChatMember` (5-minute cache). No sessions.
 - Search: Postgres full-text (`russian`) top-20 + exact per-group vector search top-20 (no HNSW in v1), merged with RRF, top-10 to the agent. Store `embedding_model` with every vector and never mix models.

@@ -70,7 +70,8 @@ graph TD
 | [0007](../adr/0007-read-only-agent-tools.md) | Агент: пять инструментов только для чтения, ограничения в коде | D29 |
 | [0008](../adr/0008-plain-postgres-no-supabase.md) | Обычный Postgres вместо Supabase | D37 |
 | [0009](../adr/0009-drizzle-migrations.md) | Drizzle ORM и миграции drizzle-kit вместо dbmate | D38, D39 |
-| [0010](../adr/0010-dev-webhook-tunnel.md) | Webhook и при разработке, через быстрый туннель Cloudflare | D40 |
+| [0010](../adr/0010-dev-webhook-tunnel.md) | Webhook и при разработке, через быстрый туннель Cloudflare (заменено ADR-0011) | D40 |
+| [0011](../adr/0011-dev-long-polling.md) | Long polling при разработке | D41 |
 
 ## 4. Что в архитектуре хорошо
 

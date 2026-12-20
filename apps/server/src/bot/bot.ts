@@ -26,6 +26,13 @@ export class Background {
   }
 }
 
+/** The updates the bot asks Telegram for, by webhook or by polling. */
+export const ALLOWED_UPDATES: ("message" | "edited_message" | "my_chat_member")[] = [
+  "message",
+  "edited_message",
+  "my_chat_member",
+];
+
 export type BotInfo = NonNullable<BotConfig<Context>["botInfo"]>;
 
 export type BotDeps = {
@@ -42,7 +49,7 @@ export type BotDeps = {
 export function createBot({ token, botInfo, db, now, log, background }: BotDeps): Bot {
   const bot = new Bot(token, { botInfo });
 
-  bot.on(["message", "edited_message", "my_chat_member"], async (ctx) => {
+  bot.on(ALLOWED_UPDATES, async (ctx) => {
     const result = await ingestUpdate(db.system, ctx.update, now());
     if (result.kind === "skipped") {
       log("update.skipped", {
