@@ -6,3 +6,6 @@ export function createApp() {
 }
 
 export type AppType = ReturnType<typeof createApp>;
+
+/** Default export for Hono CLI: `pnpm exec hono request <path> apps/server/src/app.ts`. */
+export default createApp();
