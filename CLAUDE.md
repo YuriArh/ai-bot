@@ -6,19 +6,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Telegram bot that stores a group chat's messages, labels them into cards (decisions, facts, disputes), and answers questions about the chat in the group (`/решения`) and in a Telegram mini-app opened from the private chat with the bot. Status: phase 1 of `docs/plan/bot-system-plan.md` (scaffold and ingestion); only `/health` exists so far.
+A Telegram bot that stores a group chat's messages, labels them into cards (decisions, facts, disputes), and answers questions about the chat in the group (`/решения`) and in a Telegram mini-app opened from the private chat with the bot. Status: phase 1 of `docs/plan/bot-system-plan.md`; ingestion (schema, `forGroup`, webhook, group lifecycle) is built per `docs/plan/phase-1-db-ingest.md`.
 
 The owner writes in Russian: reply in Russian, and write docs in Russian.
 
 ## Commands
 
 ```sh
-pnpm check                 # typecheck + Biome + tests: run before every commit (it must exit 0)
+pnpm check                 # typecheck + Biome + tests: run before every commit (it must exit 0; needs pnpm db:start)
 pnpm format                # Biome: apply formatting, import order and safe fixes
-pnpm dev                   # server with tsx watch, reads .env.local
+pnpm dev                   # server behind a Cloudflare quick tunnel, dev bot's webhook set (D40); reads .env.local
 pnpm db:start / db:stop    # local Postgres 17 + pgvector container (compose.yaml)
-pnpm db:new <name> / db:migrate / db:rollback   # dbmate migrations in db/migrations
-pnpm --filter @ai-chat/server exec vitest run src/app.test.ts -t "<test name>"   # one test
+pnpm db:generate / db:migrate                    # drizzle-kit migration from the schema / apply (forward only)
+pnpm --filter @ai-chat/server exec vitest run src/webhook.test.ts -t "<test name>"   # one test
 pnpm exec hono request /health apps/server/src/app.ts                            # call a route
 ```
 
@@ -31,7 +31,7 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disabl
 - Env goes through `loadConfig()` in `packages/core/src/config.ts` (zod). Errors name the bad variables, never their values. Add new variables there.
 - `createApp()` builds routes without side effects so tests use `app.request()`; `index.ts` does the wiring and `serve()`. The default export in `app.ts` exists only for Hono CLI.
 - Biome is the linter and formatter (no ESLint/Prettier).
-- Plain Postgres, no Supabase (D37, ADR-0008); migrations are SQL files run by dbmate.
+- Plain Postgres, no Supabase (D37, ADR-0008); Drizzle ORM and drizzle-kit migrations (D38, ADR-0009). Database code only in `packages/core/src/db/`; the ingestion domain in `packages/core/src/ingest/`.
 - Code rules per area live in folder `AGENTS.md` files, each with a `CLAUDE.md` that imports it: `apps/server` (Hono 5), `apps/miniapp` (React), `db` (migrations and SQL; also imported by `packages/core`).
 
 ## Standards, hooks and subagents
@@ -42,9 +42,9 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disabl
 
 ## Architecture rules (from the plan and ADRs)
 
-Read `docs/plan/bot-system-plan.md` (decisions D1–D37, phases, data model, tests 1–25), `docs/architecture/README.md` and `docs/adr/` before changing design. A change of design is a new ADR, not an edit of an accepted one.
+Read `docs/plan/bot-system-plan.md` (decisions D1–D40, phases, data model, tests 1–25), `docs/architecture/README.md` and `docs/adr/` before changing design. A change of design is a new ADR, not an edit of an accepted one.
 
-- One persistent process: webhook with `secret_token` in production, long polling in dev; a timer labels chunks once a conversation goes quiet; answers go through a `questions` table with an in-memory queue (≤3), and unfinished questions resume after restart.
+- One persistent process: webhook with `secret_token` in production and in dev (quick tunnel, `max_connections = 1`, D40); a timer labels chunks once a conversation goes quiet; answers go through a `questions` table with an in-memory queue (≤3), and unfinished questions resume after restart.
 - Every data access is scoped by group through `forGroup(groupId)`. `group_id` comes only from the verified route, never from the model or request body.
 - Mini-app auth: Telegram `initData` checked on every request (`Authorization: tma <initData>`), plus `getChatMember` (5-minute cache). No sessions.
 - Search: Postgres full-text (`russian`) top-20 + exact per-group vector search top-20 (no HNSW in v1), merged with RRF, top-10 to the agent. Store `embedding_model` with every vector and never mix models.

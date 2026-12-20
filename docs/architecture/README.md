@@ -68,7 +68,9 @@ graph TD
 | [0005](../adr/0005-hybrid-search-rrf.md) | Гибридный поиск с RRF, без reranker | D24 |
 | [0006](../adr/0006-label-when-quiet.md) | Разметка, когда разговор затих | D28 |
 | [0007](../adr/0007-read-only-agent-tools.md) | Агент: пять инструментов только для чтения, ограничения в коде | D29 |
-| [0008](../adr/0008-plain-postgres-no-supabase.md) | Обычный Postgres вместо Supabase, миграции dbmate | D37 |
+| [0008](../adr/0008-plain-postgres-no-supabase.md) | Обычный Postgres вместо Supabase | D37 |
+| [0009](../adr/0009-drizzle-migrations.md) | Drizzle ORM и миграции drizzle-kit вместо dbmate | D38, D39 |
+| [0010](../adr/0010-dev-webhook-tunnel.md) | Webhook и при разработке, через быстрый туннель Cloudflare | D40 |
 
 ## 4. Что в архитектуре хорошо
 

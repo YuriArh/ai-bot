@@ -11,6 +11,8 @@
 | [0005](0005-hybrid-search-rrf.md) | Гибридный поиск с RRF, без reranker | Принято | D24 |
 | [0006](0006-label-when-quiet.md) | Разметка, когда разговор затих | Принято | D28 |
 | [0007](0007-read-only-agent-tools.md) | Агент: пять инструментов только для чтения | Принято | D29 |
-| [0008](0008-plain-postgres-no-supabase.md) | Обычный Postgres вместо Supabase, миграции dbmate | Принято | D37 |
+| [0008](0008-plain-postgres-no-supabase.md) | Обычный Postgres вместо Supabase | Принято; пункт о dbmate заменён ADR-0009 | D37 |
+| [0009](0009-drizzle-migrations.md) | Drizzle ORM и миграции drizzle-kit вместо dbmate | Принято | D38, D39 |
+| [0010](0010-dev-webhook-tunnel.md) | Webhook и при разработке, через быстрый туннель Cloudflare | Принято | D40 |
 
 Новое решение — новый файл со следующим номером. Отменённое не удаляется: статус «Заменено ADR-…».

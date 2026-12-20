@@ -1,32 +1,33 @@
-# Database: Postgres 17 + pgvector (no Supabase, D37 / ADR-0008)
+# Database: Postgres 17 + pgvector, Drizzle ORM (D37, D38; ADR-0008, ADR-0009)
 
 Applies to migrations here and to every SQL query in the codebase (data access lives in `packages/core/src/db/`).
 
-## Migrations (dbmate)
+## Migrations (drizzle-kit)
 
-- New migration: `pnpm db:new <name>`; apply: `pnpm db:migrate`; undo the last: `pnpm db:rollback`. Local DB: `pnpm db:start` (container from `compose.yaml`).
-- Every file has `-- migrate:up` and a working `-- migrate:down`; check both by running migrate → rollback → migrate before committing.
-- Never edit a migration that has been committed; add a new one.
-- Each `migrate:up` starts with `set local lock_timeout = '5s';` and `set local statement_timeout = '60s';`. squawk (`.squawk.toml`) lints migrations in the pre-commit hook; run `pnpm exec squawk db/migrations/<file>.sql` yourself first.
-- Plain SQL only. Lowercase SQL keywords, snake_case names, plural table names.
+- The schema is `packages/core/src/db/schema.ts`. Change it, then `pnpm db:generate` writes the SQL migration into `db/migrations` (with `meta/`); commit both. Apply with `pnpm db:migrate`. Local DB: `pnpm db:start` (container from `compose.yaml`).
+- Forward only: no rollback. A mistake is fixed by a new migration. Never edit or regenerate a migration that has been committed.
+- drizzle-kit asks about renames interactively, and agents cannot answer: write renames by hand with `pnpm db:generate --custom --name=<name>`, as for extensions (`create extension`).
+- The migrator (`packages/core/src/db/migrate.ts`) runs all new files in one transaction with `lock_timeout` 5 s and `statement_timeout` 60 s on its connection; files carry no timeouts. squawk (`.squawk.toml`) lints migrations in the pre-commit hook; run `pnpm exec squawk db/migrations/<file>.sql` yourself first.
+- snake_case names, plural table names, `bigint` identity keys, `timestamptz` only.
 
 ## Schema conventions
 
-- Telegram ids (`chat_id`, `user_id`) are `bigint`. Telegram guarantees they fit in 52 bits, so the driver may map `int8` to a JS `number`; never to `int4`. Message identity is unique on `(group_id, msg_id)`.
+- Telegram ids (`chat_id`, `user_id`) are `bigint`. Telegram guarantees they fit in 52 bits, so the driver may map `int8` to a JS `number`; never to `int4`. Message identity is unique on `(group_id, tg_chat_id, msg_id)`: a message id is unique only inside one chat, and a supergroup migration starts a new chat.
 - Chat id changes on supergroup migration (`migrate_to_chat_id`): rows reference our own `groups.id`, not the Telegram chat id.
 - Times are `timestamptz`; the clock is passed in from code so tests can fake it.
 - Every group-owned table has `group_id` with an index that starts with it.
 - Full-text: a generated `tsvector` column with `to_tsvector('russian', ...)` and a GIN index.
 - Vectors: `vector(1024)` (bge-m3) plus `embedding_model text not null`. Search filters by `group_id` and `embedding_model`, exact distance, no HNSW in v1 (ADR-0004, Р3).
 
-## Queries (postgres.js)
+## Queries (Drizzle + postgres.js)
 
-- Only tagged templates (`sql\`... ${value}\``). No string-built SQL; `sql.unsafe` only for fixed identifiers, never for values.
-- Group data is reached only through `forGroup(groupId)`, which adds `group_id = ${groupId}` to every query it offers. Nothing else exports a raw `sql` handle except named system jobs (group lifecycle, labelling timer, retention), which work across groups on purpose.
+- The Drizzle query builder, or Drizzle's `sql` tagged template for what it cannot express. No string-built SQL; `sql.unsafe`/`sql.raw` only for fixed identifiers, never for values.
+- The driver, Drizzle and the schema are imported only inside `packages/core/src/db/` (Biome `noRestrictedImports`, checked by `boundary.test.ts`). `createDb(url)` returns `forGroup(groupId)`, whose every method is scoped by `group_id`, and `system`: named jobs that work across groups on purpose (group lifecycle, retention, later the labelling timer). No raw handle leaves the module.
+- A new `forGroup` method gets a case in `for-group.db.test.ts`; the test fails until it does.
 - Labelling takes work with `for update skip locked`. A card is written in the same transaction as the check that it cites a new message.
 - No RLS: only the server connects, with its own non-superuser role.
 
 ## Tests and environments
 
-- SQL tests run against the local container in a separate database (`ai_chat_test`), recreated by migrations; never against any shared or production database.
-- `.env.local` holds only the local `DATABASE_URL`. A production connection string never goes in this checkout.
+- SQL tests run against the local container in separate databases (`ai_chat_test` for core, `ai_chat_server_test` for the server), recreated by migrations in vitest's global setup; never against any shared or production database. Test files that use a database run one at a time. `pnpm check` needs the container (`pnpm db:start`).
+- `.env.local` holds the local `DATABASE_URL` and the dev bot's token. A production connection string never goes in this checkout.

@@ -5,6 +5,8 @@ type Fields = {
   chatId?: number | null;
   groupId?: number;
   reason?: string;
+  count?: number;
+  port?: number;
   error?: unknown;
 };
 

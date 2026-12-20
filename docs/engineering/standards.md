@@ -23,7 +23,7 @@
 
 ## База данных
 
-- Миграции проверяет [squawk](https://github.com/sbdchd/squawk) (`.squawk.toml`: Postgres 17, миграция внутри транзакции). Каждая миграция начинается с `set local lock_timeout` и `set local statement_timeout`.
+- Миграции проверяет [squawk](https://github.com/sbdchd/squawk) (`.squawk.toml`: Postgres 17, миграции внутри транзакции). Тайм-ауты `lock_timeout` и `statement_timeout` задаёт подключение мигратора (`packages/core/src/db/migrate.ts`, ADR-0009), поэтому в файлах их нет. Миграции только вперёд.
 - Изменения схемы в production — «сначала расширить, потом сузить»: добавить новое, перевести код, потом убрать старое; без простоя.
 
 ## Логи

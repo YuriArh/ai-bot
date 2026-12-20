@@ -18,7 +18,7 @@ Check, in this order, and report only what is wrong:
 3. **Prompt injection and agency (OWASP LLM01, LLM06).** Chat text reaches the model only as data, delimited and labelled; it cannot change tools, the group or limits. Tools stay read-only and group-scoped by code, not by prompt. A card is accepted only if it cites a new message.
 4. **Limits and cost (OWASP LLM10).** Per-group and per-user limits, timeouts and max tokens on every model call; the queue cannot grow without bound.
 5. **Data and secrets.** No message text, names or tokens in logs or error responses; errors to clients are RFC 9457 problem details without internals. Config only via `loadConfig()`.
-6. **SQL and migrations.** Tagged templates only; `skip locked` where workers compete; each migration has a working down, timeouts, passes squawk; no edit of a committed migration.
+6. **SQL and migrations.** Tagged templates only; `skip locked` where workers compete; migrations come from `pnpm db:generate` (hand-written only for extensions and renames), pass squawk, go forward only; no edit of a committed migration. Group data only through `forGroup`; the driver, Drizzle and the schema stay in `packages/core/src/db/`.
 7. **Tests.** The plan's tests for this stage exist and would fail if the behaviour broke (not just snapshots of the current output). No network in tests.
 8. **Hono 5 / React specifics** from the folder `AGENTS.md`.
 
