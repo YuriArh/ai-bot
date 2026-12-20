@@ -15,5 +15,6 @@
 | [0009](0009-drizzle-migrations.md) | Drizzle ORM и миграции drizzle-kit вместо dbmate | Принято | D38, D39 |
 | [0010](0010-dev-webhook-tunnel.md) | Webhook и при разработке, через быстрый туннель Cloudflare | Заменено ADR-0011 | D40 |
 | [0011](0011-dev-long-polling.md) | Long polling при разработке | Принято | D41 |
+| [0012](0012-turborepo.md) | Turborepo поверх pnpm workspaces | Принято | D42 |
 
 Новое решение — новый файл со следующим номером. Отменённое не удаляется: статус «Заменено ADR-…».

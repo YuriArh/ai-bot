@@ -7,12 +7,12 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test && pnpm test:hooks",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test && pnpm test:hooks",
     "test:hooks": "bash .claude/hooks/guard-bash.test.sh",
     "lint": "biome check .",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
-    "dev": "pnpm --filter @ai-chat/server dev",
+    "dev": "turbo run dev --filter=@ai-chat/server",
     "format": "biome check --write .",
     "db:start": "docker compose up -d --wait db",
     "db:stop": "docker compose stop db",
@@ -27,6 +27,7 @@
     "lefthook": "2.3.3",
     "squawk-cli": "2.75.0",
     "tsx": "^4.23.16",
+    "turbo": "2.11.17",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }

@@ -27,7 +27,7 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disabl
 
 ## Layout and conventions
 
-- pnpm workspace: `apps/server` (Hono HTTP + grammY bot + timers, one process), `packages/core` (shared code, env config), later `apps/miniapp` (React + Vite, phase 3) and `apps/landing` (last).
+- pnpm workspace with Turborepo (D42, `turbo.json`): `typecheck`, `test` and `dev` of the packages run through `turbo run` (cached, parallel; a `transit` task carries changes in `core` to `server`); Biome, the hook test and `db:*` stay root scripts. A test input outside a package must be listed in the task's `inputs`, or the cache goes stale. Packages: `apps/server` (Hono HTTP + grammY bot + timers, one process), `packages/core` (shared code, env config), later `apps/miniapp` (React + Vite, phase 3) and `apps/landing` (last).
 - Packages are consumed as TypeScript source: `@ai-chat/core` exports `./src/index.ts`, imports use `.ts` extensions (`allowImportingTsExtensions`, `verbatimModuleSyntax`), nothing is built; `tsx` runs it. TypeScript 7, strict with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
 - Env goes through `loadConfig()` in `packages/core/src/config.ts` (zod). Errors name the bad variables, never their values. Add new variables there.
 - `createApp()` builds routes without side effects so tests use `app.request()`; `index.ts` does the wiring and `serve()`. The default export in `app.ts` exists only for Hono CLI.
@@ -43,7 +43,7 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disabl
 
 ## Architecture rules (from the plan and ADRs)
 
-Read `docs/plan/bot-system-plan.md` (decisions D1–D41, phases, data model, tests 1–25), `docs/architecture/README.md` and `docs/adr/` before changing design. A change of design is a new ADR, not an edit of an accepted one.
+Read `docs/plan/bot-system-plan.md` (decisions D1–D42, phases, data model, tests 1–25), `docs/architecture/README.md` and `docs/adr/` before changing design. A change of design is a new ADR, not an edit of an accepted one.
 
 - One persistent process: webhook with `secret_token` and `max_connections = 1` in production, long polling in dev (D41); a timer labels chunks once a conversation goes quiet; answers go through a `questions` table with an in-memory queue (≤3), and unfinished questions resume after restart.
 - Every data access is scoped by group through `forGroup(groupId)`. `group_id` comes only from the verified route, never from the model or request body.

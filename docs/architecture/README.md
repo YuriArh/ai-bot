@@ -72,6 +72,7 @@ graph TD
 | [0009](../adr/0009-drizzle-migrations.md) | Drizzle ORM и миграции drizzle-kit вместо dbmate | D38, D39 |
 | [0010](../adr/0010-dev-webhook-tunnel.md) | Webhook и при разработке, через быстрый туннель Cloudflare (заменено ADR-0011) | D40 |
 | [0011](../adr/0011-dev-long-polling.md) | Long polling при разработке | D41 |
+| [0012](../adr/0012-turborepo.md) | Turborepo поверх pnpm workspaces | D42 |
 
 ## 4. Что в архитектуре хорошо
 
