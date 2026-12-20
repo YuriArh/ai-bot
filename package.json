@@ -12,13 +12,16 @@
     "lint": "biome check .",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
     "dev": "pnpm --filter @ai-chat/server dev",
-    "format": "biome check --write ."
+    "format": "biome check --write .",
+    "db:start": "supabase start -x realtime,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor,gotrue,mailpit",
+    "db:stop": "supabase stop"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@types/node": "^26.6.12",
+    "supabase": "^3.7.0",
     "tsx": "^4.23.16",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }
 }
