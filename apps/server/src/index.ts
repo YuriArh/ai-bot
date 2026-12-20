@@ -1,5 +1,5 @@
-import { serve } from "@hono/node-server";
 import { loadConfig } from "@ai-chat/core";
+import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
 
 const config = loadConfig();
