@@ -7,6 +7,7 @@ Applies to migrations here and to every SQL query in the codebase (data access l
 - New migration: `pnpm db:new <name>`; apply: `pnpm db:migrate`; undo the last: `pnpm db:rollback`. Local DB: `pnpm db:start` (container from `compose.yaml`).
 - Every file has `-- migrate:up` and a working `-- migrate:down`; check both by running migrate → rollback → migrate before committing.
 - Never edit a migration that has been committed; add a new one.
+- Each `migrate:up` starts with `set local lock_timeout = '5s';` and `set local statement_timeout = '60s';`. squawk (`.squawk.toml`) lints migrations in the pre-commit hook; run `pnpm exec squawk db/migrations/<file>.sql` yourself first.
 - Plain SQL only. Lowercase SQL keywords, snake_case names, plural table names.
 
 ## Schema conventions

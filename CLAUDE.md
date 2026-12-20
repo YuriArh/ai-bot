@@ -34,6 +34,12 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disabl
 - Plain Postgres, no Supabase (D37, ADR-0008); migrations are SQL files run by dbmate.
 - Code rules per area live in folder `AGENTS.md` files, each with a `CLAUDE.md` that imports it: `apps/server` (Hono 5), `apps/miniapp` (React), `db` (migrations and SQL; also imported by `packages/core`).
 
+## Standards, hooks and subagents
+
+- Engineering standards (OWASP LLM Top 10, ASVS, RFC 9457, supply chain, logs): `docs/engineering/standards.md`.
+- Claude Code hooks block reading `.env*` and `data/` and bypassing commit checks; Biome formats every edited file. lefthook runs gitleaks, squawk and `pnpm check` on `git commit`; if it fails, fix the cause, never skip it.
+- Subagents: `reviewer` (fresh read-only review of a stage, before the commit that closes it) and `docs-checker` (verify a claim about an external API against official docs before relying on it).
+
 ## Architecture rules (from the plan and ADRs)
 
 Read `docs/plan/bot-system-plan.md` (decisions D1–D37, phases, data model, tests 1–25), `docs/architecture/README.md` and `docs/adr/` before changing design. A change of design is a new ADR, not an edit of an accepted one.

@@ -1,0 +1,11 @@
+# Git hooks for every agent and person (docs/engineering/standards.md). Installed by `pnpm install`.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: secrets
+      run: gitleaks git --pre-commit --staged --redact --no-banner
+    - name: migrations
+      glob: "db/migrations/*.sql"
+      run: pnpm exec squawk {staged_files}
+    - name: check
+      run: pnpm check

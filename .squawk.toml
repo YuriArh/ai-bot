@@ -1,0 +1,3 @@
+# Migrations run inside a transaction (dbmate default) on Postgres 17.
+pg_version = "17"
+assume_in_transaction = true
