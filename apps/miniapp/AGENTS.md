@@ -1,8 +1,3 @@
----
-paths:
-  - "apps/miniapp/**"
----
-
 # React mini-app (apps/miniapp)
 
 Preliminary: the mini-app is phase 3. Library choices (Telegram SDK, data fetching) are made then and recorded here. React 19.x + Vite.

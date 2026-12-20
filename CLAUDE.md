@@ -16,13 +16,13 @@ The owner writes in Russian: reply in Russian, and write docs in Russian.
 pnpm check                 # typecheck + Biome + tests: run before every commit (it must exit 0)
 pnpm format                # Biome: apply formatting, import order and safe fixes
 pnpm dev                   # server with tsx watch, reads .env.local
-pnpm db:start / db:stop    # local Supabase: Postgres + Studio only (http://127.0.0.1:54323)
+pnpm db:start / db:stop    # local Postgres 17 + pgvector container (compose.yaml)
+pnpm db:new <name> / db:migrate / db:rollback   # dbmate migrations in db/migrations
 pnpm --filter @ai-chat/server exec vitest run src/app.test.ts -t "<test name>"   # one test
 pnpm exec hono request /health apps/server/src/app.ts                            # call a route
-pnpm exec supabase <cmd>   # Supabase CLI is a dev dependency (no global install)
 ```
 
-Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/postgres` (Postgres 17, pgvector 0.8.2), set as `DATABASE_URL` in `.env.local`.
+Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disable` (Postgres 17, pgvector 0.8.2), set as `DATABASE_URL` in `.env.local`.
 
 ## Layout and conventions
 
@@ -30,13 +30,13 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/postgres` (Postgres 17
 - Packages are consumed as TypeScript source: `@ai-chat/core` exports `./src/index.ts`, imports use `.ts` extensions (`allowImportingTsExtensions`, `verbatimModuleSyntax`), nothing is built; `tsx` runs it. TypeScript 7, strict with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
 - Env goes through `loadConfig()` in `packages/core/src/config.ts` (zod). Errors name the bad variables, never their values. Add new variables there.
 - `createApp()` builds routes without side effects so tests use `app.request()`; `index.ts` does the wiring and `serve()`. The default export in `app.ts` exists only for Hono CLI.
-- Biome is the linter and formatter (no ESLint/Prettier). `supabase/config.jsonc` is generated and excluded from Biome.
-- Migrations go through the Supabase CLI (`supabase/migrations`).
-- Code rules per area are in `.claude/rules/` (loaded by path): `hono.md`, `react.md`.
+- Biome is the linter and formatter (no ESLint/Prettier).
+- Plain Postgres, no Supabase (D37, ADR-0008); migrations are SQL files run by dbmate.
+- Code rules per area live in folder `AGENTS.md` files, each with a `CLAUDE.md` that imports it: `apps/server` (Hono 5), `apps/miniapp` (React), `db` (migrations and SQL; also imported by `packages/core`).
 
 ## Architecture rules (from the plan and ADRs)
 
-Read `docs/plan/bot-system-plan.md` (decisions D1–D36, phases, data model, tests 1–25), `docs/architecture/README.md` and `docs/adr/` before changing design. A change of design is a new ADR, not an edit of an accepted one.
+Read `docs/plan/bot-system-plan.md` (decisions D1–D37, phases, data model, tests 1–25), `docs/architecture/README.md` and `docs/adr/` before changing design. A change of design is a new ADR, not an edit of an accepted one.
 
 - One persistent process: webhook with `secret_token` in production, long polling in dev; a timer labels chunks once a conversation goes quiet; answers go through a `questions` table with an in-memory queue (≤3), and unfinished questions resume after restart.
 - Every data access is scoped by group through `forGroup(groupId)`. `group_id` comes only from the verified route, never from the model or request body.

@@ -13,14 +13,17 @@
     "check": "pnpm typecheck && pnpm lint && pnpm test",
     "dev": "pnpm --filter @ai-chat/server dev",
     "format": "biome check --write .",
-    "db:start": "supabase start -x realtime,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor,gotrue,mailpit",
-    "db:stop": "supabase stop"
+    "db:start": "docker compose up -d --wait db",
+    "db:stop": "docker compose stop db",
+    "db:migrate": "dbmate --env-file .env.local --migrations-dir db/migrations --no-dump-schema up",
+    "db:rollback": "dbmate --env-file .env.local --migrations-dir db/migrations --no-dump-schema rollback",
+    "db:new": "dbmate --migrations-dir db/migrations new"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@hono/cli": "1.0.1",
     "@types/node": "^26.6.12",
-    "supabase": "^3.7.0",
+    "dbmate": "2.39.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"

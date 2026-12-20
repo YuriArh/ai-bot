@@ -1,8 +1,3 @@
----
-paths:
-  - "apps/server/**/*.ts"
----
-
 # Hono (v5) in apps/server
 
 Checked against hono.dev docs and `docs/MIGRATION.md` (v4 → v5), read 2026-12-20. Hono is 5.x: do not use v4-only APIs from memory.
