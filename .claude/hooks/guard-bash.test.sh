@@ -34,6 +34,10 @@ check 2 'cat "data/export.json"'
 check 2 "bash -c \"cat data/x.json\""
 check 2 "bash <<'EOF'${nl}cat data/x.json${nl}EOF"
 check 2 "python3 - <<EOF${nl}open('data/x.json')${nl}EOF"
+check 2 'cat "data/my export.json"'
+check 2 "cat './data/my export.json'"
+check 2 'cat "/Users/x/My Projects/ai-chat/data/a.json"'
+check 2 'cat "/Users/x/My Projects/ai-chat/.env.local"'
 # Commit checks: bypass blocked.
 check 2 'git commit --no-verify -m x'
 check 2 'git commit -nm x'
@@ -48,6 +52,7 @@ check 0 'grep -r metadata src'
 check 0 'pnpm check'
 check 0 'git commit -m "Ignore data/ and .env.local in Biome"'
 check 0 'git commit -m "Explain the -n flag"'
+check 0 'git commit -m "data/ is ignored by Biome"'
 check 0 "echo \"stored data, the plan's decisions\""
 check 0 "cat >> AGENTS.md <<'EOF'${nl}- Prefer immutable data; side effects at the edges.${nl}- Secrets live in .env.local; the export in data/.${nl}EOF"
 check 0 "git commit -m \"\$(cat <<'EOF'${nl}Guard: ignore prose about data/ and .env.local${nl}${nl}Co-Authored-By: x${nl}EOF${nl})\""

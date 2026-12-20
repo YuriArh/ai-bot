@@ -11,8 +11,11 @@ cmd=$(RAW="$raw" perl -0777 -e '
   $s =~ s{([^\n]*?)<<-?[ \t]*(["\x27]?)(\w+)\2([^\n]*)\n(.*?)\n[ \t]*\3[ \t]*(?=\n|\z)}
          { my ($pre, $q, $tag, $rest, $body) = ($1, $2, $3, $4, $5);
            "$pre<<$q$tag$q$rest\n" . ($pre =~ $run ? $body : "") . "\n$tag" }gse;
+  # A quoted string is a path, not text, if its first word has a slash followed by more
+  # characters ("data/my export.json", "/Users/me/My Projects/.env.local").
   $s =~ s{((?:-c|-e|eval)\s+)?("(?:[^"\\]|\\.)*"|\x27[^\x27]*\x27)}
-         { defined $1 || $2 !~ /\s/ ? "$1$2" : "\"\"" }ge;
+         { my ($pre, $q) = ($1 // "", $2);
+           ($pre ne "" || $q !~ /\s/ || substr($q, 1) =~ m{^\S*/\S}) ? "$pre$q" : "\"\"" }ge;
   print $s;
 ')
 b='(^|[[:space:]"'"'"'=<>|;&(/])'
