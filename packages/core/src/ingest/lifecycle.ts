@@ -29,7 +29,7 @@ export function decideJoin(existing: GroupState, now: Date): JoinAction {
   return isExpired(existing, now) ? "replace-expired" : "restore";
 }
 
-/** An edit counts only for a message the bot could have seen: sent after it joined. */
+/** An edit may add a message the bot never stored only if it was sent after the bot joined. */
 export function editIsTracked(sentAt: Date, joinedAt: Date): boolean {
   return sentAt.getTime() >= joinedAt.getTime();
 }

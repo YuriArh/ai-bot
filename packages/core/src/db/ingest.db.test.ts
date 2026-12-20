@@ -99,6 +99,25 @@ describe("joining and leaving", () => {
     expect(await texts()).toEqual([]);
   });
 
+  it("applies an edit to a message kept through a removal and restore", async () => {
+    await add();
+    await say(1, "в пятницу");
+    await kick(group, later(2));
+    await add(group, days(3));
+    await ingest(
+      editedMessage({
+        chat: group,
+        from: ann,
+        msgId: 1,
+        text: "в субботу",
+        at: later(1),
+        editedAt: days(4),
+      }),
+      days(4),
+    );
+    expect(await texts()).toEqual(["в субботу"]);
+  });
+
   it("does not bring a removed group back when a message arrives after the removal", async () => {
     await add();
     await kick(group, later(2));
@@ -212,6 +231,27 @@ describe("supergroup migration", () => {
     const owners = await db.sql`select distinct group_id::int from messages`;
     expect(owners).toEqual([{ group_id: GroupId.parse(only?.id) }]);
     expect(await texts()).toEqual(["в супергруппе", "в обычной группе"]);
+  });
+
+  it("skips a supergroup message that arrives before both service messages, keeps one group", async () => {
+    // Known limit: without the migration there is no group for the new chat id yet, so this one
+    // message is lost (logged as no-active-group). Telegram sends the service message first.
+    expect(await say(5, "раньше перехода", supergroup, later(10))).toMatchObject({
+      kind: "skipped",
+      reason: "no-active-group",
+    });
+    await ingest(m.inOldGroup);
+    await ingest(m.inSupergroup);
+    await expectMigrated();
+    expect(await texts()).toEqual(["в обычной группе"]);
+  });
+
+  it("stays active when the old chat was left before the migration", async () => {
+    await kick(group, later(10));
+    await add(supergroup, later(10));
+    await ingest(m.inOldGroup);
+    await expectMigrated();
+    expect(await say(2, "после перехода", supergroup, later(11))).toMatchObject({ kind: "stored" });
   });
 
   it("ignores the old chat being left after the migration", async () => {

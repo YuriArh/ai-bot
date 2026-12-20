@@ -52,12 +52,15 @@ async function snapshot(groupId: GroupId) {
 
 // One call per method of GroupStore, made on group A with the same chat and message ids that
 // group B has. A new method without a case here fails the coverage check below.
-const calls: Record<keyof GroupStore, (a: GroupStore) => Promise<void>> = {
+const calls: Record<keyof GroupStore, (a: GroupStore) => Promise<unknown>> = {
   rename: (a) => a.rename("Новое имя"),
   upsertMember: (a) => a.upsertMember({ ...ann, firstName: "Чужая" }, new Date("2027-01-01")),
   saveMessage: (a) => a.saveMessage(msg(-2, 1, "чужое сообщение")),
-  applyEdit: (a) =>
-    a.applyEdit({ ...msg(-2, 1, "чужая правка"), editedAt: new Date("2027-01-01") }),
+  applyEdit: async (a) => {
+    const edit = { ...msg(-2, 1, "чужая правка"), editedAt: new Date("2027-01-01") };
+    await a.applyEdit(edit, { insertIfMissing: false });
+    await a.applyEdit(edit, { insertIfMissing: true });
+  },
 };
 
 describe("forGroup isolation", () => {

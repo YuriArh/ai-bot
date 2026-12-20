@@ -33,8 +33,11 @@ export interface GroupStore {
   upsertMember(person: Person, seenAt: Date): Promise<void>;
   /** Inserts once; a repeat of the same update changes nothing. */
   saveMessage(message: IncomingMessage): Promise<void>;
-  /** Updates the text, or inserts the message if its original never arrived. */
-  applyEdit(message: IncomingMessage): Promise<void>;
+  /**
+   * Updates a stored message's text. If it is not stored, inserts it only when `insertIfMissing`
+   * (its original never arrived). Returns whether a row was written.
+   */
+  applyEdit(message: IncomingMessage, opts: { insertIfMissing: boolean }): Promise<boolean>;
 }
 
 export type IngestResult =
@@ -91,13 +94,18 @@ export async function ingestUpdate(
       const m = d.message;
       const group = await activeGroup(store, m.chatId);
       if (!group) return noGroup(updateId, m.chatId);
-      if (d.kind === "edit" && !editIsTracked(m.sentAt, group.joinedAt)) {
-        return { kind: "skipped", reason: "edit-before-join", updateId, chatId: m.chatId };
-      }
       const g = store.group(group.id);
+      if (d.kind === "edit") {
+        // A stored message is always updated, also one kept through a removal and restore; an
+        // unknown one is added only if it was sent after the bot joined.
+        const insertIfMissing = editIsTracked(m.sentAt, group.joinedAt);
+        if (!(await g.applyEdit(m, { insertIfMissing }))) {
+          return { kind: "skipped", reason: "edit-before-join", updateId, chatId: m.chatId };
+        }
+      } else {
+        await g.saveMessage(m);
+      }
       if (m.author.kind === "user") await g.upsertMember(m.author.user, m.editedAt ?? m.sentAt);
-      if (d.kind === "save") await g.saveMessage(m);
-      else await g.applyEdit(m);
       return { kind: "stored", decision: d.kind };
     }
   }

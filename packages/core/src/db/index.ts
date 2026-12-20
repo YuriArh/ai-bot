@@ -63,14 +63,30 @@ function groupStore(db: Db, groupId: GroupId): GroupStore {
       });
     },
 
-    async applyEdit(m) {
-      await db
-        .insert(messages)
-        .values(messageRow(groupId, m))
-        .onConflictDoUpdate({
-          target: [messages.groupId, messages.tgChatId, messages.msgId],
-          set: { text: m.text, editedAt: m.editedAt },
-        });
+    async applyEdit(m, { insertIfMissing }) {
+      const set = { text: m.text, editedAt: m.editedAt };
+      if (insertIfMissing) {
+        await db
+          .insert(messages)
+          .values(messageRow(groupId, m))
+          .onConflictDoUpdate({
+            target: [messages.groupId, messages.tgChatId, messages.msgId],
+            set,
+          });
+        return true;
+      }
+      const rows = await db
+        .update(messages)
+        .set(set)
+        .where(
+          and(
+            eq(messages.groupId, groupId),
+            eq(messages.tgChatId, m.chatId),
+            eq(messages.msgId, m.msgId),
+          ),
+        )
+        .returning({ id: messages.id });
+      return rows.length > 0;
     },
   };
 }
@@ -144,21 +160,30 @@ function systemStore(db: Db, forGroup: (id: GroupId) => GroupStore): SystemStore
         const old = await lockGroup(tx, fromChatId);
         if (!old) return; // Already migrated, or the bot never had this group.
         const made = await lockGroup(tx, toChatId);
+        // The old chat may have been left before the migration reached us, while the bot is
+        // active in the new one: the merged group follows the new chat.
+        const reactivate =
+          made?.status === "active" ? { status: "active" as const, removedAt: null } : {};
         if (made) {
           // A row was already made for the new chat: fold it into the old group.
-          await tx.update(messages).set({ groupId: old }).where(eq(messages.groupId, made));
+          await tx.update(messages).set({ groupId: old.id }).where(eq(messages.groupId, made.id));
           await tx.execute(sql`
             insert into members (group_id, tg_user_id, first_name, last_name, username, is_bot, last_seen_at)
-            select ${old}, tg_user_id, first_name, last_name, username, is_bot, last_seen_at
-            from members where group_id = ${made}
+            select ${old.id}, tg_user_id, first_name, last_name, username, is_bot, last_seen_at
+            from members where group_id = ${made.id}
             on conflict (group_id, tg_user_id) do update
               set last_seen_at = greatest(members.last_seen_at, excluded.last_seen_at)`);
-          await tx.delete(groups).where(eq(groups.id, made));
+          await tx.delete(groups).where(eq(groups.id, made.id));
         }
         await tx
           .update(groups)
-          .set({ tgChatId: toChatId, previousTgChatId: fromChatId, type: "supergroup" })
-          .where(eq(groups.id, old));
+          .set({
+            tgChatId: toChatId,
+            previousTgChatId: fromChatId,
+            type: "supergroup",
+            ...reactivate,
+          })
+          .where(eq(groups.id, old.id));
       });
     },
 
@@ -181,13 +206,16 @@ function systemStore(db: Db, forGroup: (id: GroupId) => GroupStore): SystemStore
   };
 }
 
-async function lockGroup(tx: Tx, chatId: TgChatId): Promise<GroupId | undefined> {
+async function lockGroup(
+  tx: Tx,
+  chatId: TgChatId,
+): Promise<{ id: GroupId; status: "active" | "removed" } | undefined> {
   const [row] = await tx
-    .select({ id: groups.id })
+    .select({ id: groups.id, status: groups.status })
     .from(groups)
     .where(eq(groups.tgChatId, chatId))
     .for("update");
-  return row ? GroupId.parse(row.id) : undefined;
+  return row ? { id: GroupId.parse(row.id), status: row.status } : undefined;
 }
 
 async function touch(tx: Tx, groupId: GroupId, at: Date) {
