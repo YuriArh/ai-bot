@@ -422,6 +422,48 @@ describe("review fixes", () => {
     expect(again.messages[0]?.text).toBe("берём у Иванова");
   });
 
+  it("shows a relabeled window the cards as they were before it closed or replaced them", async () => {
+    const g = await addGroup();
+    await say("Петя, закажи цемент", at(1));
+    await say("берём у Сидорова", at(2));
+    const w0 = await claimOrFail(at(15));
+    const first = onePlan(w0, { card: { type: "task", summary: "Заказать цемент" } });
+    first.cards.push({
+      ...(first.cards[0] as PlannedCard),
+      type: "decision",
+      summary: "Берём у Сидорова",
+    });
+    await db.labeling.saveLabeling(w0, first, meta, at(16));
+    const [task, decision] = await rows.cards(g);
+    const topic = (await rows.topics(g))[0]?.id as number;
+
+    const m1 = await say("сделал, и берём у Петрова", at(60));
+    const w1 = await claimOrFail(at(75));
+    const second = onePlan(w1, { existingId: topic, card: { summary: "Берём у Петрова" } });
+    second.closeCards = [task?.id as number];
+    second.replaceCards = [{ cardId: decision?.id as number, by: 0 }];
+    await db.labeling.saveLabeling(w1, second, meta, at(76));
+
+    await ingestUpdate(
+      db.system,
+      editedMessage({
+        chat: group,
+        from: ann,
+        msgId: m1,
+        text: "сделал, и берём у Петрова!",
+        at: at(60),
+        editedAt: at(80),
+      }),
+      at(80),
+    );
+    const again = await claimOrFail(at(81));
+    expect(again.chunkId).toBe(w1.chunkId);
+    expect(again.memory[0]?.cards.map((c) => [c.summary, c.status]).sort()).toEqual([
+      ["Берём у Сидорова", null],
+      ["Заказать цемент", "open"],
+    ]);
+  });
+
   it("starts counting failures again after a window is saved", async () => {
     await addGroup();
     await say("берём у Сидорова", at(1));

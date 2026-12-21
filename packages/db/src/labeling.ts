@@ -17,7 +17,7 @@ import {
   type Window,
   type WindowMessage,
 } from "@ai-chat/domain";
-import { and, asc, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type * as schema from "./schema.ts";
 import {
@@ -414,22 +414,26 @@ async function readWindow(tx: Tx, c: Claimed): Promise<Window> {
       section: row.section,
       lastMessageAt: new Date(row.last_at),
     };
-    // Only cards of earlier windows (a group's windows are made in order): the window's own are
-    // about to be replaced, and later ones did not exist when its messages were written.
-    const own = await tx
-      .select({ id: cards.id, type: cards.type, summary: cards.summary, status: cards.taskStatus })
-      .from(cards)
-      .where(
-        and(
-          eq(cards.topicId, t.id),
-          eq(cards.groupId, c.groupId),
-          isNull(cards.replacedBy),
-          lt(cards.chunkId, c.chunkId),
-        ),
-      )
-      .orderBy(desc(cards.createdAt), desc(cards.id))
-      .limit(MEMORY_CARDS_PER_TOPIC);
-    memory.push({ ...t, cards: own.map((x) => ({ ...x, type: x.type as CardType })) });
+    // The cards as they stood before this window: made by earlier windows, and not yet closed
+    // or replaced by this window or a later one. Its own first run did those; it decides again.
+    const before = await tx.execute<{
+      id: string;
+      type: CardType;
+      summary: string;
+      status: "open" | "done" | null;
+    }>(sql`
+      select k.id, k.type, k.summary,
+        case when k.closed_by_chunk_id >= ${c.chunkId} then 'open' else k.task_status end as status
+      from cards k
+      left join cards r on r.id = k.replaced_by
+      where k.topic_id = ${t.id} and k.group_id = ${c.groupId} and k.chunk_id < ${c.chunkId}
+        and (r.id is null or r.chunk_id >= ${c.chunkId})
+      order by k.created_at desc, k.id desc
+      limit ${MEMORY_CARDS_PER_TOPIC}`);
+    memory.push({
+      ...t,
+      cards: [...before].map((x) => ({ ...x, id: Number(x.id) })),
+    });
   }
 
   const names = await tx
