@@ -568,7 +568,19 @@ describe("review fixes", () => {
       ["Берём у Сидорова", null],
       ["Заказать цемент", "open"],
     ]);
-    expect(await claim(at(84))).toBeUndefined();
+    const [remadeTask, remadeDecision] = (await rows.cards(g)).filter(
+      (c) => c.chunk_id === w1.chunkId,
+    );
+    const decided = onePlan(next, { existingId: topic, card: { summary: "Берём у Петрова" } });
+    decided.closeCards = [remadeTask?.id as number];
+    decided.replaceCards = [{ cardId: remadeDecision?.id as number, by: 0 }];
+    await db.labeling.saveLabeling(next, decided, meta, at(84));
+    // The flag was cleared when w2 was taken: nothing is due any more, now or after the lease.
+    expect(await claim(at(85))).toBeUndefined();
+    expect(await claim(at(200))).toBeUndefined();
+    const after = await rows.cards(g);
+    expect(after.find((c) => c.id === remadeTask?.id)?.task_status).toBe("done");
+    expect(after.find((c) => c.id === remadeDecision?.id)?.replaced_by).not.toBeNull();
   });
 
   it("starts counting failures again after a window is saved", async () => {
