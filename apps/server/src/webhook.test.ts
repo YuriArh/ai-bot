@@ -7,6 +7,7 @@ import { createApp } from "./app.ts";
 import { Background, createBot } from "./bot/bot.ts";
 import { NOTICE } from "./bot/notice.ts";
 import { formatLog, type Log } from "./log.ts";
+import { botInfo } from "./test-bot.ts";
 import { TEST_DATABASE } from "./test-setup.ts";
 
 const db = openTestDb(TEST_DATABASE);
@@ -17,24 +18,6 @@ const now = new Date("2026-12-20T10:00:00Z");
 const group = { id: -4001 };
 const ann = { id: 11, first_name: "Аня" };
 const botUser = { id: 99 };
-const botInfo = {
-  id: 99,
-  is_bot: true as const,
-  first_name: "Dev bot",
-  username: "dev_bot",
-  can_join_groups: true,
-  can_read_all_group_messages: true,
-  supports_inline_queries: false,
-  can_connect_to_business: false,
-  has_main_web_app: false,
-  has_topics_enabled: false,
-  allows_users_to_create_topics: false,
-  supports_guest_queries: false,
-  needs_inline_query_location: false,
-  has_topic_sidebar: false,
-  can_manage_bots: false,
-  supports_join_request_queries: false,
-};
 
 type Call = { method: string; payload: unknown };
 

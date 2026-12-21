@@ -5,7 +5,8 @@ import { loadConfig } from "@ai-chat/env";
 import { serve } from "@hono/node-server";
 import { Api } from "grammy";
 import { type AppDeps, createApp } from "./app.ts";
-import { ALLOWED_UPDATES, Background, createBot } from "./bot/bot.ts";
+import { Background, createBot } from "./bot/bot.ts";
+import { startPolling } from "./bot/polling.ts";
 import { startPurge } from "./jobs.ts";
 import { log } from "./log.ts";
 
@@ -27,19 +28,14 @@ if (token && dbUrl) {
     if (!config.TELEGRAM_WEBHOOK_SECRET) throw new Error("TELEGRAM_WEBHOOK_SECRET is not set");
     deps.webhook = { bot, secret: config.TELEGRAM_WEBHOOK_SECRET };
   } else {
-    // bot.start deletes the webhook, then asks Telegram for updates and handles them one at a
-    // time. If handling throws (the database is down), polling stops before the update is
-    // confirmed, so Telegram delivers it again on the next start.
-    bot
-      .start({
-        allowed_updates: ALLOWED_UPDATES,
-        onStart: () => log("bot.polling"),
-      })
-      .catch((error: unknown) => {
-        log("bot.polling.failed", { error });
-        process.exit(1);
-      });
-    stops.push(() => bot.stop());
+    const polling = startPolling(bot, log);
+    polling.done.catch((error: unknown) => {
+      // The failed update stays unconfirmed, so Telegram sends it again on the next start, unless
+      // it failed during stop(): bot.stop() has already confirmed it (grammY has no other way to stop).
+      log("bot.polling.failed", { error });
+      process.exit(1);
+    });
+    stops.push(() => polling.stop());
   }
   stops.push(
     () => background.drain(),

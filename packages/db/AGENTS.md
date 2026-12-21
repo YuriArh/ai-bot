@@ -7,7 +7,7 @@ Applies to migrations here (`migrations/`) and to every SQL query in the codebas
 - The schema is `packages/db/src/schema.ts`. Change it, then `pnpm db:generate` writes the SQL migration into `packages/db/migrations` (with `meta/`); commit both. Apply with `pnpm db:migrate`. Local DB: `pnpm db:start` (container from `compose.yaml`).
 - Forward only: no rollback. A mistake is fixed by a new migration. Never edit or regenerate a migration that has been committed.
 - drizzle-kit asks about renames interactively, and agents cannot answer: write renames by hand with `pnpm db:generate --custom --name=<name>`, as for extensions (`create extension`).
-- The migrator (`packages/db/src/migrate.ts`) runs all new files in one transaction with `lock_timeout` 5 s and `statement_timeout` 60 s on its connection; files carry no timeouts. squawk (`.squawk.toml`) lints migrations in the pre-commit hook; run `pnpm exec squawk db/migrations/<file>.sql` yourself first.
+- The migrator (`packages/db/src/migrate.ts`) runs all new files in one transaction with `lock_timeout` 5 s and `statement_timeout` 60 s on its connection; files carry no timeouts. squawk (`.squawk.toml`) lints migrations in the pre-commit hook; run `pnpm exec squawk packages/db/migrations/<file>.sql` yourself first.
 - snake_case names, plural table names, `bigint` identity keys, `timestamptz` only.
 
 ## Schema conventions
