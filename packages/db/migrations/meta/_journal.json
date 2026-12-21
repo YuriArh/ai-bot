@@ -43,6 +43,13 @@
       "when": 1797868388161,
       "tag": "0005_edit_version",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797868745895,
+      "tag": "0006_chunks_stale",
+      "breakpoints": true
     }
   ]
 }

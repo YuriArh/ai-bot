@@ -63,7 +63,17 @@ export function labelingStore(db: Db): LabelingStore {
           .for("update");
         if (!chunk) return false;
 
-        // Labeling the window again replaces what it made before, and only that.
+        // Labeling the window again replaces what it made before, and only that. A later window
+        // that closed or replaced one of those cards loses its target, so it is labeled again
+        // and decides on the new cards (a card cannot be matched to its remade self reliably).
+        await tx.execute(sql`
+          update chunks set stale = true
+          where group_id = ${w.groupId} and id in (
+            select k.closed_by_chunk_id from cards k
+            where k.chunk_id = ${w.chunkId} and k.closed_by_chunk_id > ${w.chunkId}
+            union
+            select r.chunk_id from cards k join cards r on r.id = k.replaced_by
+            where k.chunk_id = ${w.chunkId} and r.chunk_id > ${w.chunkId})`);
         await tx.delete(cards).where(eq(cards.chunkId, w.chunkId));
         await tx
           .update(cards)
@@ -244,6 +254,7 @@ async function takeOver(tx: Tx, now: Date): Promise<Claimed | undefined> {
     where ${activeGroup(now)} and (
       (c.status = 'running' and c.lease_until < ${at}::timestamptz)
       or (c.status = 'failed' and c.retry_at <= ${at}::timestamptz)
+      or (c.status = 'done' and c.stale)
       or (c.status = 'done' and exists (
         select 1 from message_topics mt join messages m on m.id = mt.message_id
         where mt.chunk_id = c.id and m.edit_version > mt.read_version)))
@@ -257,7 +268,13 @@ async function takeOver(tx: Tx, now: Date): Promise<Claimed | undefined> {
   const lease = randomUUID();
   await tx
     .update(chunks)
-    .set({ status: "running", lease, leaseUntil: new Date(ms(now, LEASE_MS)), claimedAt: now })
+    .set({
+      status: "running",
+      lease,
+      leaseUntil: new Date(ms(now, LEASE_MS)),
+      claimedAt: now,
+      stale: false,
+    })
     .where(eq(chunks.id, Number(row.id)));
   return {
     chunkId: Number(row.id),

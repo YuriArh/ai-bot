@@ -525,6 +525,52 @@ describe("review fixes", () => {
     expect(closer?.chunk).toBe(w2.chunkId);
   });
 
+  it("sends a later window back to labeling when the cards it closed or replaced are remade", async () => {
+    const g = await addGroup();
+    const m1 = await say("Петя, закажи цемент, и берём у Сидорова", at(1));
+    const w1 = await claimOrFail(at(15));
+    const first = onePlan(w1, { card: { type: "task", summary: "Заказать цемент" } });
+    first.cards.push({
+      ...(first.cards[0] as PlannedCard),
+      type: "decision",
+      summary: "Берём у Сидорова",
+    });
+    await db.labeling.saveLabeling(w1, first, meta, at(16));
+    const [task, decision] = await rows.cards(g);
+    const topic = (await rows.topics(g))[0]?.id as number;
+
+    await say("заказал, и берём у Петрова", at(60));
+    const w2 = await claimOrFail(at(75));
+    const later = onePlan(w2, { existingId: topic, card: { summary: "Берём у Петрова" } });
+    later.closeCards = [task?.id as number];
+    later.replaceCards = [{ cardId: decision?.id as number, by: 0 }];
+    await db.labeling.saveLabeling(w2, later, meta, at(76));
+
+    await ingestUpdate(
+      db.system,
+      editedMessage({
+        chat: group,
+        from: ann,
+        msgId: m1,
+        text: "Петя, закажи цемент, и берём у Сидорова!",
+        at: at(1),
+        editedAt: at(80),
+      }),
+      at(80),
+    );
+    const again = await claimOrFail(at(81));
+    expect(again.chunkId).toBe(w1.chunkId);
+    await db.labeling.saveLabeling(again, first, meta, at(82));
+    // w1's cards are new rows now; w2 decides again whether it closes and replaces them.
+    const next = await claimOrFail(at(83));
+    expect(next.chunkId).toBe(w2.chunkId);
+    expect(next.memory[0]?.cards.map((c) => [c.summary, c.status]).sort()).toEqual([
+      ["Берём у Сидорова", null],
+      ["Заказать цемент", "open"],
+    ]);
+    expect(await claim(at(84))).toBeUndefined();
+  });
+
   it("starts counting failures again after a window is saved", async () => {
     await addGroup();
     await say("берём у Сидорова", at(1));

@@ -120,6 +120,9 @@ export const chunks = pgTable(
     claimedAt: at("claimed_at").notNull(),
     labeledAt: at("labeled_at"),
     attempts: bigint("attempts", { mode: "number" }).notNull().default(0),
+    // A later window closed or replaced cards that an earlier window's relabel remade: it is
+    // labeled again to decide on the new cards.
+    stale: boolean("stale").notNull().default(false),
     retryAt: at("retry_at"),
     error: text("error"),
   },
