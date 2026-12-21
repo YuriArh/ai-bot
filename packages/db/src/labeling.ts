@@ -168,7 +168,11 @@ export function labelingStore(db: Db): LabelingStore {
           await tx
             .update(cards)
             .set({ replacedBy: cardIds[r.by] as number })
-            .where(and(eq(cards.groupId, w.groupId), eq(cards.id, r.cardId)));
+            // Only a card nobody replaced yet: when an earlier window is labeled again, a later
+            // window's replacement of the same card stands (as a later close does above).
+            .where(
+              and(eq(cards.groupId, w.groupId), eq(cards.id, r.cardId), isNull(cards.replacedBy)),
+            );
         }
 
         // A topic whose every message moved to another topic is gone, with its cards.

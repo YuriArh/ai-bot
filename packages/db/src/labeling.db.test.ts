@@ -464,6 +464,67 @@ describe("review fixes", () => {
     ]);
   });
 
+  it("keeps what a later window closed or replaced when an earlier window is relabeled", async () => {
+    const g = await addGroup();
+    await say("Петя, закажи цемент", at(1));
+    await say("берём у Сидорова", at(2));
+    const w0 = await claimOrFail(at(15));
+    const first = onePlan(w0, { card: { type: "task", summary: "Заказать цемент" } });
+    first.cards.push({
+      ...(first.cards[0] as PlannedCard),
+      type: "decision",
+      summary: "Берём у Сидорова",
+    });
+    await db.labeling.saveLabeling(w0, first, meta, at(16));
+    const [task, decision] = await rows.cards(g);
+    const topic = (await rows.topics(g))[0]?.id as number;
+
+    const m1 = await say("а цемент какой марки?", at(60));
+    const w1 = await claimOrFail(at(75));
+    const middle = onePlan(w1, { existingId: topic });
+    middle.cards = [];
+    await db.labeling.saveLabeling(w1, middle, meta, at(76));
+
+    await say("заказал, и берём у Петрова", at(120));
+    const w2 = await claimOrFail(at(135));
+    const later = onePlan(w2, { existingId: topic, card: { summary: "Берём у Петрова" } });
+    later.closeCards = [task?.id as number];
+    later.replaceCards = [{ cardId: decision?.id as number, by: 0 }];
+    await db.labeling.saveLabeling(w2, later, meta, at(136));
+    const petrov = (await rows.cards(g)).find((c) => c.summary === "Берём у Петрова")?.id;
+
+    await ingestUpdate(
+      db.system,
+      editedMessage({
+        chat: group,
+        from: ann,
+        msgId: m1,
+        text: "берём у Иванова",
+        at: at(60),
+        editedAt: at(140),
+      }),
+      at(140),
+    );
+    const again = await claimOrFail(at(141));
+    expect(again.chunkId).toBe(w1.chunkId);
+    // As it stood before w1: the task open, the decision current.
+    expect(again.memory[0]?.cards.map((c) => [c.summary, c.status]).sort()).toEqual([
+      ["Берём у Сидорова", null],
+      ["Заказать цемент", "open"],
+    ]);
+    // w1 now replaces the decision too; w2's later replacement and close still stand.
+    const relabel = onePlan(again, { existingId: topic, card: { summary: "Берём у Иванова" } });
+    relabel.replaceCards = [{ cardId: decision?.id as number, by: 0 }];
+    relabel.closeCards = [task?.id as number];
+    await db.labeling.saveLabeling(again, relabel, meta, at(142));
+    const after = await rows.cards(g);
+    expect(after.find((c) => c.id === decision?.id)?.replaced_by).toBe(petrov);
+    expect(after.find((c) => c.id === task?.id)?.task_status).toBe("done");
+    const [closer] =
+      await db.sql`select closed_by_chunk_id::int as chunk from cards where id = ${task?.id as number}`;
+    expect(closer?.chunk).toBe(w2.chunkId);
+  });
+
   it("starts counting failures again after a window is saved", async () => {
     await addGroup();
     await say("берём у Сидорова", at(1));
