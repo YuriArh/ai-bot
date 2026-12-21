@@ -1,0 +1,336 @@
+// Labeling storage against the real database: windows, leases, relabeling, cleanup (ADR-0014).
+
+import {
+  type GroupId,
+  ingestUpdate,
+  type LabelingPlan,
+  type PlannedCard,
+  type Window,
+} from "@ai-chat/domain";
+import { botMembership, editedMessage, migration, textMessage } from "@ai-chat/domain/testing";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { openTestDb } from "./testing.ts";
+
+const db = openTestDb();
+afterAll(() => db.close());
+beforeEach(() => db.reset());
+
+const t0 = new Date("2026-12-01T10:00:00Z");
+const at = (minutes: number) => new Date(t0.getTime() + minutes * 60_000);
+const meta = { model: "test-model", promptVersion: "labeling-test" };
+
+const group = { id: -5001 };
+const ann = { id: 11, first_name: "Аня" };
+const bot = { id: 99 };
+
+async function addGroup(chat: { id: number; type?: "group" | "supergroup" } = group, when = t0) {
+  const r = await ingestUpdate(
+    db.system,
+    botMembership({ chat, by: ann, bot, from: "left", to: "member", at: when }),
+    when,
+  );
+  if (r.kind !== "joined") throw new Error("not joined");
+  return r.groupId;
+}
+let msgId = 1;
+async function say(text: string, when: Date, chat: { id: number } = group, extra = {}) {
+  const id = msgId++;
+  await ingestUpdate(
+    db.system,
+    textMessage({ chat, from: ann, msgId: id, text, at: when, extra }),
+    when,
+  );
+  return id;
+}
+
+/** Every new message of the window into one topic, with one decision citing the first of them. */
+function onePlan(
+  w: Window,
+  opts: { existingId?: number | null; card?: Partial<PlannedCard> } = {},
+) {
+  const own = w.messages.filter((m) => !m.isContext).map((m) => m.id);
+  const plan: LabelingPlan = {
+    topics: [
+      {
+        existingId: opts.existingId ?? null,
+        title: "Поставка",
+        summary: "Решили брать у Сидорова",
+        entities: ["Сидоров"],
+        section: "Поставки",
+        messageIds: own,
+      },
+    ],
+    cards: [
+      {
+        type: "decision",
+        topic: 0,
+        summary: "Берём у Сидорова",
+        people: [ann.id],
+        messageIds: [own[0] as Window["messages"][number]["id"]],
+        due: null,
+        sharpness: null,
+        ...opts.card,
+      },
+    ],
+    closeCards: [],
+    replaceCards: [],
+    dropped: [],
+  };
+  return plan;
+}
+
+async function claim(now: Date) {
+  return db.labeling.claimNextWindow(now);
+}
+async function claimOrFail(now: Date) {
+  const w = await claim(now);
+  if (!w) throw new Error("no window");
+  return w;
+}
+const rows = {
+  topics: (g: GroupId) =>
+    db.sql`select id::int, title, summary from topics where group_id = ${g} order by id`,
+  cards: (g: GroupId) =>
+    db.sql`select id::int, chunk_id::int, summary, replaced_by::int, task_status from cards
+      where group_id = ${g} order by id`,
+  assigned: (g: GroupId) =>
+    db.sql`select count(*)::int as n from message_topics where group_id = ${g} and topic_id is not null`,
+};
+
+describe("when a window is taken", () => {
+  it("waits for 10 minutes of quiet, then takes the new messages in order", async () => {
+    const g = await addGroup();
+    await say("берём у Сидорова?", at(1));
+    await say("да", at(2));
+    expect(await claim(at(5))).toBeUndefined();
+    const w = await claimOrFail(at(12));
+    expect(w.groupId).toBe(g);
+    expect(w.messages.map((m) => [m.text, m.isContext, m.authorName])).toEqual([
+      ["берём у Сидорова?", false, "Аня"],
+      ["да", false, "Аня"],
+    ]);
+  });
+
+  it("takes 50 at once without waiting, and the rest in the next window", async () => {
+    await addGroup();
+    for (let i = 0; i < 52; i++) await say(`сообщение ${i}`, at(1));
+    const w = await claimOrFail(at(1));
+    expect(w.messages).toHaveLength(50);
+    expect(await claim(at(1))).toBeUndefined(); // one window of a group at a time
+    expect(await db.labeling.saveLabeling(w, onePlan(w), meta, at(2))).toBe(true);
+    const next = await claimOrFail(at(31));
+    expect(next.messages.filter((m) => !m.isContext)).toHaveLength(2);
+    expect(next.messages.filter((m) => m.isContext)).toHaveLength(8);
+  });
+
+  it("does not label a group nobody asked anything in for 14 days (test 10)", async () => {
+    await addGroup(group, at(-15 * 24 * 60));
+    await say("привет", at(1));
+    expect(await claim(at(60))).toBeUndefined();
+  });
+
+  it("maps a reply to the message it answers when that message is in the window", async () => {
+    await addGroup();
+    const q = await say("кто едет?", at(1));
+    await say("я", at(2), group, {
+      reply_to_message: { message_id: q, date: 0, chat: { id: group.id, type: "group" } },
+    });
+    const w = await claimOrFail(at(15));
+    expect(w.messages[1]?.replyTo).toBe(w.messages[0]?.id);
+  });
+});
+
+describe("saving a window", () => {
+  it("writes topics, assignments and cards, and counts the messages once", async () => {
+    const g = await addGroup();
+    await say("берём у Сидорова", at(1));
+    const w = await claimOrFail(at(15));
+    expect(await db.labeling.saveLabeling(w, onePlan(w), meta, at(16))).toBe(true);
+    expect(await rows.topics(g)).toMatchObject([{ title: "Поставка" }]);
+    expect(await rows.cards(g)).toMatchObject([{ summary: "Берём у Сидорова" }]);
+    expect(await rows.assigned(g)).toEqual([{ n: 1 }]);
+    // The same claim saved twice: the second finds the lease gone and writes nothing (test 20).
+    expect(await db.labeling.saveLabeling(w, onePlan(w), meta, at(17))).toBe(false);
+    expect(await rows.cards(g)).toHaveLength(1);
+    const [u] = await db.sql`select labeled_messages::int as n from usage where group_id = ${g}`;
+    expect(u?.n).toBe(1);
+  });
+
+  it("lets a message be saved while its group's window is being labeled", async () => {
+    await addGroup();
+    await say("первое", at(1));
+    const w = await claimOrFail(at(15));
+    const saving = say("пока размечается", at(16));
+    await expect(Promise.race([saving, timeout(2000)])).resolves.toBeTypeOf("number");
+    expect(await db.labeling.saveLabeling(w, onePlan(w), meta, at(17))).toBe(true);
+  });
+
+  it("shows the next window the topic so far and lets it continue the topic", async () => {
+    const g = await addGroup();
+    await say("берём у Сидорова", at(1));
+    const w1 = await claimOrFail(at(15));
+    await db.labeling.saveLabeling(w1, onePlan(w1), meta, at(16));
+    await say("Сидоров привёз", at(60));
+    const w2 = await claimOrFail(at(75));
+    expect(w2.sections).toEqual(["Поставки"]);
+    expect(w2.memory).toMatchObject([
+      { title: "Поставка", cards: [{ summary: "Берём у Сидорова" }] },
+    ]);
+    const topicId = w2.memory[0]?.id ?? null;
+    await db.labeling.saveLabeling(
+      w2,
+      onePlan(w2, { existingId: topicId, card: { summary: "Привёз" } }),
+      meta,
+      at(76),
+    );
+    expect(await rows.topics(g)).toHaveLength(1);
+    expect(await rows.assigned(g)).toEqual([{ n: 2 }]);
+  });
+
+  it("refuses a save after the lease ran out and someone else took the window", async () => {
+    const g = await addGroup();
+    await say("берём у Сидорова", at(1));
+    const first = await claimOrFail(at(15));
+    const again = await claimOrFail(at(21)); // the 5-minute lease ran out
+    expect(again.chunkId).toBe(first.chunkId);
+    expect(await db.labeling.saveLabeling(first, onePlan(first), meta, at(22))).toBe(false);
+    expect(await db.labeling.saveLabeling(again, onePlan(again), meta, at(22))).toBe(true);
+    expect(await rows.cards(g)).toHaveLength(1);
+  });
+
+  it("retries a failed window at its retry time, and never when given up", async () => {
+    await addGroup();
+    await say("берём у Сидорова", at(1));
+    const w = await claimOrFail(at(15));
+    await db.labeling.failWindow(w, "bad answer", at(25));
+    expect(await claim(at(20))).toBeUndefined();
+    const again = await claimOrFail(at(25));
+    expect(again).toMatchObject({ chunkId: w.chunkId, attempts: 1 });
+    await db.labeling.failWindow(again, "bad answer", null);
+    expect(await claim(at(10_000))).toBeUndefined();
+  });
+});
+
+describe("labeling again after an edit (test 7)", () => {
+  it("relabels the edited window and replaces only its own cards", async () => {
+    const g = await addGroup();
+    const m1 = await say("берём у Сидорова", at(1));
+    const w1 = await claimOrFail(at(15));
+    await db.labeling.saveLabeling(w1, onePlan(w1), meta, at(16));
+    await say("и ещё у Петрова", at(60));
+    const w2 = await claimOrFail(at(75));
+    await db.labeling.saveLabeling(
+      w2,
+      onePlan(w2, { card: { summary: "Петров тоже" } }),
+      meta,
+      at(76),
+    );
+
+    await ingestUpdate(
+      db.system,
+      editedMessage({
+        chat: group,
+        from: ann,
+        msgId: m1,
+        text: "берём у Иванова",
+        at: at(1),
+        editedAt: at(80),
+      }),
+      at(80),
+    );
+    const again = await claimOrFail(at(81));
+    expect(again.chunkId).toBe(w1.chunkId);
+    expect(again.messages.find((m) => !m.isContext)?.text).toBe("берём у Иванова");
+    // Its own card is not offered as memory: it is about to be replaced.
+    expect(again.memory.flatMap((t) => t.cards.map((c) => c.summary))).toEqual(["Петров тоже"]);
+    await db.labeling.saveLabeling(
+      again,
+      onePlan(again, { card: { summary: "Берём у Иванова" } }),
+      meta,
+      at(82),
+    );
+
+    expect((await rows.cards(g)).map((c) => c.summary).sort()).toEqual([
+      "Берём у Иванова",
+      "Петров тоже",
+    ]);
+    expect(await rows.assigned(g)).toEqual([{ n: 2 }]);
+    expect(await claim(at(83))).toBeUndefined();
+  });
+
+  it("deletes a topic left without messages, and brings back a card it had replaced", async () => {
+    const g = await addGroup();
+    await say("берём у Сидорова", at(1));
+    const w1 = await claimOrFail(at(15));
+    await db.labeling.saveLabeling(w1, onePlan(w1), meta, at(16));
+    const [old] = await rows.cards(g);
+    const m2 = await say("нет, у Петрова", at(60));
+    const w2 = await claimOrFail(at(75));
+    const replacing = onePlan(w2, { card: { summary: "Берём у Петрова" } });
+    replacing.replaceCards = [{ cardId: old?.id as number, by: 0 }];
+    await db.labeling.saveLabeling(w2, replacing, meta, at(76));
+    expect((await rows.cards(g)).find((c) => c.id === old?.id)?.replaced_by).not.toBeNull();
+
+    await ingestUpdate(
+      db.system,
+      editedMessage({
+        chat: group,
+        from: ann,
+        msgId: m2,
+        text: "обед?",
+        at: at(60),
+        editedAt: at(90),
+      }),
+      at(90),
+    );
+    const again = await claimOrFail(at(91));
+    const lunch = onePlan(again);
+    lunch.topics = [{ ...(lunch.topics[0] as LabelingPlan["topics"][number]), title: "Обед" }];
+    lunch.cards = [];
+    await db.labeling.saveLabeling(again, lunch, meta, at(92));
+    expect((await rows.cards(g)).map((c) => [c.summary, c.replaced_by])).toEqual([
+      ["Берём у Сидорова", null],
+    ]);
+    expect((await rows.topics(g)).map((t) => t.title)).toEqual(["Поставка", "Обед"]);
+  });
+});
+
+describe("cleanup (test 5)", () => {
+  it("deletes windows, topics, cards and usage with the group", async () => {
+    const g = await addGroup();
+    await say("берём у Сидорова", at(1));
+    const w = await claimOrFail(at(15));
+    await db.labeling.saveLabeling(w, onePlan(w), meta, at(16));
+    await db.sql`delete from groups where id = ${g}`;
+    const [left] = await db.sql`select
+      (select count(*) from chunks) + (select count(*) from topics) + (select count(*) from cards)
+      + (select count(*) from message_topics) + (select count(*) from sections)
+      + (select count(*) from usage) as n`;
+    expect(Number(left?.n)).toBe(0);
+  });
+
+  it("relabels the messages of a group folded in by a supergroup migration", async () => {
+    const g = await addGroup();
+    const supergroup = { id: -1005001, type: "supergroup" as const };
+    await addGroup(supergroup, at(2)); // Telegram reported the new chat before the migration
+    await say("в супергруппе", at(3), supergroup);
+    const w = await claimOrFail(at(15));
+    expect(w.groupId).not.toBe(g);
+    await db.labeling.saveLabeling(w, onePlan(w), meta, at(16));
+
+    await ingestUpdate(
+      db.system,
+      migration({ fromChatId: group.id, toChatId: supergroup.id, by: ann, at: at(20) }).inOldGroup,
+      at(20),
+    );
+    const again = await claimOrFail(at(31));
+    expect(again.groupId).toBe(g);
+    expect(again.messages.map((m) => m.text)).toEqual(["в супергруппе"]);
+    const [left] = await db.sql`select count(*)::int as n from topics`;
+    expect(left?.n).toBe(0);
+  });
+});
+
+function timeout(ms: number) {
+  return new Promise((_, reject) => setTimeout(() => reject(new Error("timed out")), ms));
+}

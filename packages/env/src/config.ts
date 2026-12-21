@@ -12,6 +12,11 @@ const schema = z
     TELEGRAM_WEBHOOK_SECRET: webhookSecret.optional(),
     DATABASE_URL: z.url().optional(),
     OPENROUTER_API_KEY: z.string().min(1).optional(),
+    // OpenRouter model id for labeling ("vendor/model"); the owner picks it with label:compare.
+    LABELING_MODEL: z
+      .string()
+      .regex(/^[\w.-]+\/[\w.:-]+$/)
+      .optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "production") return;

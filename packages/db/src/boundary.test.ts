@@ -1,5 +1,5 @@
-// Test 1, the lint half: only packages/db may reach the driver, Drizzle or the schema,
-// and @ai-chat/db exports no raw database handle.
+// Test 1, the lint half: only packages/db may reach the driver, Drizzle or the schema, only
+// packages/llm may reach the AI SDK and OpenRouter, and @ai-chat/db exports no raw database handle.
 import { execFileSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -47,5 +47,26 @@ describe("database boundary", () => {
 
   it("exports only what the server needs, no query handle", () => {
     expect(Object.keys(db)).toEqual(["createDb"]);
+  });
+});
+
+describe("model boundary", () => {
+  const forbidden = [
+    'import { generateText } from "ai";',
+    'import { createOpenRouter } from "@openrouter/ai-sdk-provider";',
+    'import { openRouter } from "../../llm/src/openrouter.ts";',
+  ];
+
+  it("blocks the AI SDK and OpenRouter outside packages/llm, packages/db included", () => {
+    for (const dir of ["apps/server/src", "packages/domain/src/labeling", "packages/db/src"]) {
+      for (const line of forbidden) expect(restricted(dir, line), `${dir}: ${line}`).toBe(true);
+    }
+  });
+
+  it("allows them inside packages/llm, and keeps the database out of it", () => {
+    for (const line of forbidden.slice(0, 2)) {
+      expect(restricted("packages/llm/src", line), line).toBe(false);
+    }
+    expect(restricted("packages/llm/src", 'import postgres from "postgres";')).toBe(true);
   });
 });

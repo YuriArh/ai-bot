@@ -3,6 +3,7 @@ import type {
   GroupStore,
   IncomingMessage,
   IngestStore,
+  LabelingStore,
   Person,
   StoredGroup,
 } from "@ai-chat/domain";
@@ -10,6 +11,7 @@ import { GroupId, type TgChatId } from "@ai-chat/domain";
 import { and, eq, isNull, lte, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { labelingStore } from "./labeling.ts";
 import * as schema from "./schema.ts";
 import { groups, members, messages } from "./schema.ts";
 
@@ -28,6 +30,8 @@ export type Database = {
   /** The only way to reach one group's records. */
   forGroup(groupId: GroupId): GroupStore;
   system: SystemStore;
+  /** The labeling job: claims windows across groups, then works inside the claimed group. */
+  labeling: LabelingStore;
   close(): Promise<void>;
 };
 
@@ -39,6 +43,7 @@ export function createDb(databaseUrl: string): Database {
   return {
     forGroup,
     system: systemStore(db, forGroup),
+    labeling: labelingStore(db),
     close: () => client.end(),
   };
 }
@@ -183,6 +188,8 @@ function systemStore(db: Db, forGroup: (id: GroupId) => GroupStore): SystemStore
             on conflict (group_id, tg_user_id) do update
               set last_seen_at = greatest(members.last_seen_at, excluded.last_seen_at)`);
           await tx.delete(groups).where(eq(groups.id, made.id));
+          // The moved messages count as the group's last activity: labeling waits for quiet by it.
+          if (made.lastMessageAt) await touch(tx, old.id, made.lastMessageAt);
         }
         await tx
           .update(groups)
@@ -219,15 +226,26 @@ function systemStore(db: Db, forGroup: (id: GroupId) => GroupStore): SystemStore
 async function lockGroup(
   tx: Tx,
   chatId: TgChatId,
-): Promise<{ id: GroupId; status: "active" | "removed"; welcomedAt: Date | null } | undefined> {
+): Promise<
+  | {
+      id: GroupId;
+      status: "active" | "removed";
+      welcomedAt: Date | null;
+      lastMessageAt: Date | null;
+    }
+  | undefined
+> {
   const [row] = await tx
-    .select({ id: groups.id, status: groups.status, welcomedAt: groups.welcomedAt })
+    .select({
+      id: groups.id,
+      status: groups.status,
+      welcomedAt: groups.welcomedAt,
+      lastMessageAt: groups.lastMessageAt,
+    })
     .from(groups)
     .where(eq(groups.tgChatId, chatId))
     .for("update");
-  return row
-    ? { id: GroupId.parse(row.id), status: row.status, welcomedAt: row.welcomedAt }
-    : undefined;
+  return row ? { ...row, id: GroupId.parse(row.id) } : undefined;
 }
 
 async function touch(tx: Tx, groupId: GroupId, at: Date) {

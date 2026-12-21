@@ -16,3 +16,7 @@ export type TgMessageId = z.infer<typeof TgMessageId>;
 /** Our own id of a group; it survives the supergroup migration, the Telegram chat id does not. */
 export const GroupId = z.number().int().positive().safe().brand<"GroupId">();
 export type GroupId = z.infer<typeof GroupId>;
+
+/** Our own id of a stored message (`messages.id`): unique across chats, unlike a Telegram id. */
+export const MessageId = z.number().int().positive().safe().brand<"MessageId">();
+export type MessageId = z.infer<typeof MessageId>;

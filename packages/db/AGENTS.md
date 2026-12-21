@@ -16,15 +16,15 @@ Applies to migrations here (`migrations/`) and to every SQL query in the codebas
 - Chat id changes on supergroup migration (`migrate_to_chat_id`): rows reference our own `groups.id`, not the Telegram chat id.
 - Times are `timestamptz`; the clock is passed in from code so tests can fake it.
 - Every group-owned table has `group_id` with an index that starts with it.
-- Full-text: a generated `tsvector` column with `to_tsvector('russian', ...)` and a GIN index.
+- Full-text: a generated `tsvector` column with `to_tsvector('russian', ...)` and a GIN index. `topics.tsv` is written with the row instead: it joins the `entities` array, and `array_to_string` is not immutable.
 - Vectors: `vector(1024)` (bge-m3) plus `embedding_model text not null`. Search filters by `group_id` and `embedding_model`, exact distance, no HNSW in v1 (ADR-0004, Р3).
 
 ## Queries (Drizzle + postgres.js)
 
 - The Drizzle query builder, or Drizzle's `sql` tagged template for what it cannot express. No string-built SQL; `sql.unsafe`/`sql.raw` only for fixed identifiers, never for values.
-- The driver, Drizzle and the schema are imported only inside `packages/db/` (Biome `noRestrictedImports`, checked by `boundary.test.ts`). `createDb(url)` returns `forGroup(groupId)`, whose every method is scoped by `group_id`, and `system`: named jobs that work across groups on purpose (group lifecycle, retention, later the labelling timer). No raw handle leaves the module.
+- The driver, Drizzle and the schema are imported only inside `packages/db/` (Biome `noRestrictedImports`, checked by `boundary.test.ts`). `createDb(url)` returns `forGroup(groupId)`, whose every method is scoped by `group_id`, `system`: named jobs that work across groups on purpose (group lifecycle, retention), and `labeling`: the labeling job, which picks the next group that is due and then works inside it. No raw handle leaves the module.
 - A new `forGroup` method gets a case in `for-group.db.test.ts`; the test fails until it does.
-- Labelling takes work with `for update skip locked`. A card is written in the same transaction as the check that it cites a new message.
+- Labelling (`src/labeling.ts`, ADR-0014) claims a window, never the group row: every saved message updates `groups.last_message_at`, so a lock there would stop ingestion. One running window per group is enforced by the unique index `chunks_one_running_per_group`; an earlier window is taken over with `for update skip locked`. The model is called with no transaction open; the save checks the lease and replaces only that window's cards and assignments.
 - No RLS: only the server connects, with its own non-superuser role.
 
 ## Tests and environments

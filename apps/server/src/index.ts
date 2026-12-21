@@ -2,12 +2,13 @@
 // Updates come by webhook in production and by long polling in development (D41).
 import { createDb } from "@ai-chat/db";
 import { loadConfig } from "@ai-chat/env";
+import { labelingModel } from "@ai-chat/llm";
 import { serve } from "@hono/node-server";
 import { Api } from "grammy";
 import { type AppDeps, createApp } from "./app.ts";
 import { Background, createBot } from "./bot/bot.ts";
 import { startPolling } from "./bot/polling.ts";
-import { startPurge } from "./jobs.ts";
+import { startLabeling, startPurge } from "./jobs.ts";
 import { log } from "./log.ts";
 
 const config = loadConfig();
@@ -22,6 +23,14 @@ if (token && dbUrl) {
   const botInfo = await new Api(token).getMe();
   const bot = createBot({ token, botInfo, db, now, log, background });
   stops.push(startPurge({ db, now, log, background }));
+  const { OPENROUTER_API_KEY: apiKey, LABELING_MODEL: model } = config;
+  if (apiKey && model) {
+    stops.push(
+      startLabeling({ db, model: labelingModel({ apiKey, model }), now, log, background }),
+    );
+  } else {
+    log("labeling.disabled", { reason: "OPENROUTER_API_KEY or LABELING_MODEL missing" });
+  }
 
   if (config.NODE_ENV === "production") {
     // loadConfig requires the secret in production.

@@ -1,0 +1,105 @@
+import type { GroupId } from "../ingest/ids.ts";
+import { type CheckResult, checkAnswer, type LabelingPlan } from "./check.ts";
+import { describeWindow, LABELING_INSTRUCTIONS, LABELING_PROMPT_VERSION } from "./prompt.ts";
+import { LabelingAnswer } from "./schema.ts";
+import { retryAt, type Window } from "./window.ts";
+
+/** What one model call cost; written to `usage` even when the answer is rejected. */
+export type ModelUsage = {
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+  costUsd: number | null;
+};
+
+/**
+ * The labeling model: one call, the instructions and the window in, an answer that should match
+ * `LabelingAnswer` out. `@ai-chat/llm` implements it over OpenRouter; tests pass a fake.
+ */
+export interface LabelingModel {
+  ask(input: {
+    instructions: string;
+    prompt: string;
+  }): Promise<{ output: unknown; usage: ModelUsage }>;
+}
+
+/** Storage the labeling use case needs; the database adapter implements it. */
+export interface LabelingStore {
+  /** Claims the next window of a group that is ready (D47), with a lease; none if nothing is due. */
+  claimNextWindow(now: Date): Promise<Window | undefined>;
+  /** Writes the plan in one transaction if the lease still holds; false if it was lost. */
+  saveLabeling(
+    w: Window,
+    plan: LabelingPlan,
+    meta: { model: string; promptVersion: string },
+    now: Date,
+  ): Promise<boolean>;
+  /** Releases the window as failed; it is retried at `retryAt`, or never when null. */
+  failWindow(w: Window, error: string, retryAt: Date | null): Promise<void>;
+  recordUsage(groupId: GroupId, usage: ModelUsage, now: Date): Promise<void>;
+}
+
+export type LabelingResult =
+  | { kind: "idle" }
+  | { kind: "labeled"; groupId: GroupId; topics: number; cards: number; dropped: string[] }
+  | { kind: "failed"; groupId: GroupId; error: string; willRetry: boolean }
+  | { kind: "lease-lost"; groupId: GroupId };
+
+/**
+ * Labels one window: claim it, ask the model, check the answer, save. A rejected answer is asked
+ * again once with the error, so the model can fix its format; a second rejection or a failed call
+ * releases the window to be retried later (`retryAt`).
+ */
+export async function labelNextWindow(
+  store: LabelingStore,
+  model: LabelingModel,
+  now: () => Date,
+): Promise<LabelingResult> {
+  const w = await store.claimNextWindow(now());
+  if (!w) return { kind: "idle" };
+
+  let checked: CheckResult | undefined;
+  let lastModel = "";
+  let error = "";
+  try {
+    for (let attempt = 0; attempt < 2 && !checked?.ok; attempt++) {
+      const prompt =
+        error === ""
+          ? describeWindow(w)
+          : `${describeWindow(w)}\n\nYour previous answer was rejected: ${error}. Answer again.`;
+      const { output, usage } = await model.ask({ instructions: LABELING_INSTRUCTIONS, prompt });
+      await store.recordUsage(w.groupId, usage, now());
+      lastModel = usage.model;
+      const parsed = LabelingAnswer.safeParse(output);
+      checked = parsed.success
+        ? checkAnswer(w, parsed.data)
+        : { ok: false, error: parsed.error.message };
+      if (!checked.ok) error = checked.error;
+    }
+  } catch (cause) {
+    error = cause instanceof Error ? cause.message : String(cause);
+    checked = undefined;
+  }
+
+  if (!checked?.ok) {
+    const next = retryAt(w.attempts + 1, now());
+    await store.failWindow(w, error, next);
+    return { kind: "failed", groupId: w.groupId, error, willRetry: next !== null };
+  }
+  const { plan } = checked;
+  const saved = await store.saveLabeling(
+    w,
+    plan,
+    { model: lastModel, promptVersion: LABELING_PROMPT_VERSION },
+    now(),
+  );
+  if (!saved) return { kind: "lease-lost", groupId: w.groupId };
+  return {
+    kind: "labeled",
+    groupId: w.groupId,
+    topics: plan.topics.length,
+    cards: plan.cards.length,
+    dropped: plan.dropped,
+  };
+}

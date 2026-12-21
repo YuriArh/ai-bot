@@ -12,6 +12,7 @@
     "@ai-chat/db": "workspace:*",
     "@ai-chat/domain": "workspace:*",
     "@ai-chat/env": "workspace:*",
+    "@ai-chat/llm": "workspace:*",
     "@hono/node-server": "^2.1.13",
     "grammy": "^1.48.0",
     "hono": "^5.0.3",

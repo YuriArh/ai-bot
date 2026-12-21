@@ -33,6 +33,17 @@
                   "**/db/src/**"
                 ],
                 "message": "Database access lives in packages/db: use createDb() and forGroup() from @ai-chat/db (D39)."
+              },
+              {
+                "group": [
+                  "ai",
+                  "ai/**",
+                  "@ai-sdk/**",
+                  "@openrouter/**",
+                  "@ai-chat/llm/src/**",
+                  "**/llm/src/**"
+                ],
+                "message": "Model calls live in packages/llm: use what @ai-chat/llm exports (D45)."
               }
             ]
           }
@@ -59,7 +70,50 @@
       "linter": {
         "rules": {
           "style": {
-            "noRestrictedImports": "off"
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "ai",
+                      "ai/**",
+                      "@ai-sdk/**",
+                      "@openrouter/**",
+                      "@ai-chat/llm/src/**",
+                      "**/llm/src/**"
+                    ],
+                    "message": "Model calls live in packages/llm: use what @ai-chat/llm exports (D45)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/llm/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "drizzle-orm",
+                      "drizzle-orm/**",
+                      "postgres",
+                      "@ai-chat/db/src/**",
+                      "**/db/src/**"
+                    ],
+                    "message": "Database access lives in packages/db: use createDb() and forGroup() from @ai-chat/db (D39)."
+                  }
+                ]
+              }
+            }
           }
         }
       }
