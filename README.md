@@ -22,7 +22,7 @@ The project documents are in Russian; code, commit messages and agent instructio
 - **Planned (phase 2):**
   - When a conversation goes quiet, a timer labels it into cards.
   - Search is hybrid: Postgres full-text (`russian`) plus exact per-group vector search, merged with reciprocal rank fusion.
-  - Answers come from an agent with five read-only tools. Models run through OpenRouter, with providers that neither store nor train on the data.
+  - Answers come from an agent with six read-only tools. Models run through OpenRouter, with providers that neither store nor train on the data.
 
 ## Layout
 
@@ -82,4 +82,4 @@ Without a token the server serves only `/health`.
 
 ## Decisions
 
-Design decisions are numbered (D1–D43) in [the plan](docs/plan/bot-system-plan.md) and recorded as [ADRs](docs/adr/). Code rules for agents and people are in [AGENTS.md](AGENTS.md) and in the `AGENTS.md` file of each package.
+Design decisions are numbered (D1–D54) in [the plan](docs/plan/bot-system-plan.md) and recorded as [ADRs](docs/adr/). Code rules for agents and people are in [AGENTS.md](AGENTS.md) and in the `AGENTS.md` file of each package.

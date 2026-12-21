@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Telegram bot that stores a group chat's messages, labels them into cards (decisions, facts, disputes), and answers questions about the chat in the group (`/решения`) and in a Telegram mini-app opened from the private chat with the bot. Status: phase 1 of `docs/plan/bot-system-plan.md` (ingestion: schema, `forGroup`, webhook and dev polling, group lifecycle) is closed, see `docs/plan/phase-1-db-ingest.md`; phase 2 (labeling, search, answers) is next.
+A Telegram bot that stores a group chat's messages, labels them into cards (decisions, facts, disputes), and answers questions about the chat in the group (`/решения`) and in a Telegram mini-app opened from the private chat with the bot. Status: phase 1 of `docs/plan/bot-system-plan.md` (ingestion: schema, `forGroup`, webhook and dev polling, group lifecycle) is closed, see `docs/plan/phase-1-db-ingest.md`; phase 2 (labeling, search, answers) is approved and in progress per `docs/plan/phase-2-labeling-search-answers.md`.
 
 The owner writes in Russian: reply in Russian, and write docs in Russian.
 
@@ -48,13 +48,14 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disabl
 
 ## Architecture rules (from the plan and ADRs)
 
-Read `docs/plan/bot-system-plan.md` (decisions D1–D43, phases, data model, tests 1–25), `docs/architecture/README.md` and `docs/adr/` before changing design. A change of design is a new ADR, not an edit of an accepted one.
+Read `docs/plan/bot-system-plan.md` (decisions D1–D54, phases, data model, tests 1–25), `docs/architecture/README.md` and `docs/adr/` before changing design. A change of design is a new ADR, not an edit of an accepted one.
 
 - One persistent process: webhook with `secret_token` and `max_connections = 1` in production, long polling in dev (D41); a timer labels chunks once a conversation goes quiet; answers go through a `questions` table with an in-memory queue (≤3), and unfinished questions resume after restart.
 - Every data access is scoped by group through `forGroup(groupId)`. `group_id` comes only from the verified route, never from the model or request body.
 - Mini-app auth: Telegram `initData` checked on every request (`Authorization: tma <initData>`), plus `getChatMember` (5-minute cache). No sessions.
-- Search: Postgres full-text (`russian`) top-20 + exact per-group vector search top-20 (no HNSW in v1), merged with RRF, top-10 to the agent. Store `embedding_model` with every vector and never mix models.
-- The agent has five read-only tools. A card counts only if it cites a new message. Sources are quotes with author and date; supergroups also get a message link (basic groups have none, and a supergroup migration changes the chat id).
+- Labeling: windows of up to 50 new + 8 earlier messages; one model call assigns messages to topics (with the memory of open topics) and returns cards; the window is claimed with a lease, never the group row (ADR-0014).
+- Search: Postgres full-text (`russian`) top-20 + exact per-group vector search top-20 (no HNSW in v1) over topics and cards, merged with RRF, top-20 to the agent (ADR-0016). Store `embedding_model` with every vector and never mix models.
+- The agent has six read-only tools; `sql` runs as a separate login role on `security_barrier` views with `set_config` revoked (ADR-0015). Cited sources must come from ids the tools returned in that answer. A card counts only if it cites a new message. Sources are quotes with author and date; supergroups also get a message link (basic groups have none, and a supergroup migration changes the chat id).
 - LLM and embeddings via Vercel AI SDK + OpenRouter, with providers that neither train on nor store data (`data_collection: "deny"`, `zdr: true`).
 
 ## Owner's rules
