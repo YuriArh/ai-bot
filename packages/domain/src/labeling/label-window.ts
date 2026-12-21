@@ -88,12 +88,22 @@ export async function labelNextWindow(
     return { kind: "failed", groupId: w.groupId, error, willRetry: next !== null };
   }
   const { plan } = checked;
-  const saved = await store.saveLabeling(
-    w,
-    plan,
-    { model: lastModel, promptVersion: LABELING_PROMPT_VERSION },
-    now(),
-  );
+  let saved: boolean;
+  try {
+    saved = await store.saveLabeling(
+      w,
+      plan,
+      { model: lastModel, promptVersion: LABELING_PROMPT_VERSION },
+      now(),
+    );
+  } catch (cause) {
+    // A refused write (a value the database rejects) fails the window like a bad answer;
+    // left running, it would be claimed and paid for again every time its lease ran out.
+    const message = cause instanceof Error ? cause.message : String(cause);
+    const next = retryAt(w.attempts + 1, now());
+    await store.failWindow(w, message, next);
+    return { kind: "failed", groupId: w.groupId, error: message, willRetry: next !== null };
+  }
   if (!saved) return { kind: "lease-lost", groupId: w.groupId };
   return {
     kind: "labeled",

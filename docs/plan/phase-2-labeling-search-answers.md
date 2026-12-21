@@ -40,9 +40,9 @@
 
 ## Модель данных (новое)
 
-- `messages` не меняется (принадлежит приёму).
+- `messages` (принадлежит приёму): новая колонка `edit_received_at` — когда правка дошла до нас.
 - `message_topics` (принадлежит разметке): `message_id` (PK), `group_id`, `chunk_id`, `topic_id`. Строка появляется, когда окно берёт сообщение; `topic_id` — когда окно сохранено. Сообщение без строки — ещё не взято ни одним окном.
-- `chunks` (окна): группа, статус (`running | done | failed`), `lease` и `lease_until`, `claimed_at`, `labeled_at`, `attempts`, `retry_at`, `error`. Сообщения окна — строки `message_topics` с его `chunk_id`. Одно идущее окно на группу (уникальный индекс): окна группы размечаются по очереди и видят темы предыдущих. «Нужна переразметка» не хранится: окно, где `messages.edited_at > claimed_at`.
+- `chunks` (окна): группа, статус (`running | done | failed`), `lease` и `lease_until`, `claimed_at`, `labeled_at`, `attempts`, `retry_at`, `error`. Сообщения окна — строки `message_topics` с его `chunk_id`. Одно идущее окно на группу (уникальный индекс): окна группы размечаются по очереди и видят темы предыдущих. «Нужна переразметка» не хранится: окно, где `messages.edit_received_at > claimed_at` (время получения правки по нашим часам: `edited_at` из Telegram бывает старше момента, когда правка дошла).
 - `topics`: группа, название, суть, сущности `text[]`, раздел, `last_message_at`, `embedding vector(1024)`, `embedding_model`, `model`, `prompt_version`, `tsv`.
 - `sections`: группа, название (уникально в группе).
 - `cards`: группа, тема, окно (`chunk_id`), тип (`decision | task | dispute | fact | open_question`), суть, участники `bigint[]`, `msg_ids bigint[]` (`messages.id`, не Telegram `msg_id`: он уникален только в чате), срок (`date`, для задач), статус задачи (`open | done`), резкость (1–3, для споров), `replaced_by`, `embedding`, `embedding_model`, `model`, `prompt_version`, `tsv`.

@@ -2,13 +2,13 @@ import { windowKeys } from "./check.ts";
 import { MESSAGE_CHARS, type Window } from "./window.ts";
 
 /** Written into every topic and card, so records made by an older prompt can be found and redone. */
-export const LABELING_PROMPT_VERSION = "labeling-1";
+export const LABELING_PROMPT_VERSION = "labeling-2";
 
 // The instructions are the same for every call, so providers that cache prompts reuse them; the
 // window comes after them.
 export const LABELING_INSTRUCTIONS = `You index a work group chat so that people can later ask about it.
 
-You get one window of the chat: numbered messages, some marked [context] (already indexed, shown only to help you understand the new ones), the chat's open topics with their keys ("t1") and cards ("c1"), and the chat's sections.
+You get one window of the chat: numbered messages (one per line, the text as a JSON string), some marked [context] (already indexed, shown only to help you understand the new ones), the chat's open topics with their keys ("t1") and cards ("c1"), and the chat's sections.
 
 Return JSON with:
 1. topics: put every new (not [context]) message into exactly one topic. Continue an open topic by its key when the message belongs to it; otherwise open a new topic with a key like "new1". A reply almost always belongs to the topic of the message it answers. Messages of different forum threads never share a topic. For each topic you return, write a title (a few words), a summary of 3-5 sentences of what was discussed and concluded so far (for a continued topic, the updated summary of the whole topic), entities (projects, products, people's roles, places, numbers people may search for) and a section: reuse one of the chat's sections when it fits, and create a new short section (1-3 words) only when none fits. Small talk goes into a topic too.
@@ -57,7 +57,9 @@ export function describeWindow(w: Window): string {
     const ctx = m.isContext ? " [context]" : "";
     const text = m.text.length > MESSAGE_CHARS ? `${m.text.slice(0, MESSAGE_CHARS)}…` : m.text;
     lines.push(
-      `${n}.${ctx} ${m.sentAt.toISOString().slice(0, 16)}Z ${who}${reply}${thread}: ${text}`,
+      // The text is a JSON string: one message is always one line, so a message cannot add
+      // lines that look like other messages.
+      `${n}.${ctx} ${m.sentAt.toISOString().slice(0, 16)}Z ${who}${reply}${thread}: ${JSON.stringify(text)}`,
     );
   }
   return lines.join("\n");

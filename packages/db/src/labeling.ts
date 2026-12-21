@@ -183,6 +183,7 @@ export function labelingStore(db: Db): LabelingStore {
             lease: null,
             leaseUntil: null,
             labeledAt: now,
+            attempts: 0,
             retryAt: null,
             error: null,
           })
@@ -241,7 +242,7 @@ async function takeOver(tx: Tx, now: Date): Promise<Claimed | undefined> {
       or (c.status = 'failed' and c.retry_at <= ${at}::timestamptz)
       or (c.status = 'done' and exists (
         select 1 from message_topics mt join messages m on m.id = mt.message_id
-        where mt.chunk_id = c.id and m.edited_at > c.claimed_at)))
+        where mt.chunk_id = c.id and m.edit_received_at > c.claimed_at)))
     and not exists (
       select 1 from chunks r where r.group_id = c.group_id and r.status = 'running' and r.id <> c.id)
     order by c.id
@@ -372,26 +373,38 @@ async function readWindow(tx: Tx, c: Claimed): Promise<Window> {
     threadId: m.threadId,
   }));
 
-  const open = await tx
-    .select({
-      id: topics.id,
-      title: topics.title,
-      summary: topics.summary,
-      section: sections.name,
-      lastMessageAt: topics.lastMessageAt,
-    })
-    .from(topics)
-    .innerJoin(sections, eq(sections.id, topics.sectionId))
-    .where(
-      and(
-        eq(topics.groupId, c.groupId),
-        sql`${topics.lastMessageAt} >= ${ms(first.sentAt, -TOPIC_OPEN_MS)}::timestamptz`,
-      ),
-    )
-    .orderBy(desc(topics.lastMessageAt))
-    .limit(MEMORY_TOPICS);
+  // The memory is what was open when the window's last message was written (D48), counted
+  // without the window's own messages: labeling a window again sees what its first run saw, not
+  // topics that began after it.
+  const last = own.at(-1) ?? first;
+  const open = await tx.execute<{
+    id: string;
+    title: string;
+    summary: string;
+    section: string;
+    last_at: Date;
+  }>(sql`
+    select t.id, t.title, t.summary, s.name as section, x.last_at
+    from topics t
+    join sections s on s.id = t.section_id
+    cross join lateral (
+      select max(m.sent_at) as last_at
+      from message_topics mt join messages m on m.id = mt.message_id
+      where mt.topic_id = t.id and mt.chunk_id <> ${c.chunkId}
+        and (m.sent_at, m.id) <= (${last.sentAt.toISOString()}::timestamptz, ${last.id})) x
+    where t.group_id = ${c.groupId}
+      and x.last_at >= ${ms(first.sentAt, -TOPIC_OPEN_MS)}::timestamptz
+    order by x.last_at desc
+    limit ${MEMORY_TOPICS}`);
   const memory: MemoryTopic[] = [];
-  for (const t of open) {
+  for (const row of open) {
+    const t = {
+      id: Number(row.id),
+      title: row.title,
+      summary: row.summary,
+      section: row.section,
+      lastMessageAt: new Date(row.last_at),
+    };
     // The window's own cards are not shown: they are about to be replaced.
     const own = await tx
       .select({ id: cards.id, type: cards.type, summary: cards.summary, status: cards.taskStatus })

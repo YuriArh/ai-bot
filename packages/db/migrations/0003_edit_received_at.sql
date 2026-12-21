@@ -1,0 +1,1 @@
+ALTER TABLE "messages" ADD COLUMN "edit_received_at" timestamp with time zone;

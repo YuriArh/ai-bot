@@ -59,7 +59,12 @@ export function windowKeys(w: Window) {
   return { messageByNumber, people, personKey, topics, cards };
 }
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** A real calendar date as YYYY-MM-DD: "2026-02-30" has the shape but no such day. */
+function isDate(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
 
 export function checkAnswer(w: Window, answer: LabelingAnswer): CheckResult {
   const keys = windowKeys(w);
@@ -125,7 +130,7 @@ export function checkAnswer(w: Window, answer: LabelingAnswer): CheckResult {
         return id === undefined ? [] : [id];
       }),
       messageIds: [...new Set(c.messages)].map((n) => idOf(keys.messageByNumber, n)),
-      due: c.type === "task" && c.due !== null && DATE.test(c.due) ? c.due : null,
+      due: c.type === "task" && c.due !== null && isDate(c.due) ? c.due : null,
       sharpness: c.type === "dispute" ? c.sharpness : null,
     });
   }

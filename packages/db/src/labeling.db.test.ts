@@ -241,8 +241,8 @@ describe("labeling again after an edit (test 7)", () => {
     const again = await claimOrFail(at(81));
     expect(again.chunkId).toBe(w1.chunkId);
     expect(again.messages.find((m) => !m.isContext)?.text).toBe("берём у Иванова");
-    // Its own card is not offered as memory: it is about to be replaced.
-    expect(again.memory.flatMap((t) => t.cards.map((c) => c.summary))).toEqual(["Петров тоже"]);
+    // Neither its own card (about to be replaced) nor the later window's is offered as memory.
+    expect(again.memory).toEqual([]);
     await db.labeling.saveLabeling(
       again,
       onePlan(again, { card: { summary: "Берём у Иванова" } }),
@@ -292,6 +292,77 @@ describe("labeling again after an edit (test 7)", () => {
       ["Берём у Сидорова", null],
     ]);
     expect((await rows.topics(g)).map((t) => t.title)).toEqual(["Поставка", "Обед"]);
+  });
+});
+
+describe("review fixes", () => {
+  it("shows a relabeled window only the topics open by its last message (D48)", async () => {
+    await addGroup();
+    const titled = (w: Window, title: string) => {
+      const p = onePlan(w);
+      p.topics = [{ ...(p.topics[0] as LabelingPlan["topics"][number]), title }];
+      return p;
+    };
+    await say("что на складе?", at(1));
+    const w0 = await claimOrFail(at(15));
+    await db.labeling.saveLabeling(w0, titled(w0, "Склад"), meta, at(16));
+    const m1 = await say("берём у Сидорова", at(60));
+    const w1 = await claimOrFail(at(75));
+    await db.labeling.saveLabeling(w1, titled(w1, "Поставка"), meta, at(76));
+    await say("кто на обед?", at(120));
+    const w2 = await claimOrFail(at(135));
+    await db.labeling.saveLabeling(w2, titled(w2, "Обед"), meta, at(136));
+
+    await ingestUpdate(
+      db.system,
+      editedMessage({
+        chat: group,
+        from: ann,
+        msgId: m1,
+        text: "берём у Иванова",
+        at: at(60),
+        editedAt: at(140),
+      }),
+      at(140),
+    );
+    const again = await claimOrFail(at(141));
+    expect(again.chunkId).toBe(w1.chunkId);
+    // Not "Обед" (began later), not "Поставка" (made by this very window): as on its first run.
+    expect(again.memory.map((t) => t.title)).toEqual(["Склад"]);
+  });
+
+  it("relabels a window after an edit that arrives once the window was read", async () => {
+    await addGroup();
+    const m1 = await say("берём у Сидорова", at(1));
+    const w1 = await claimOrFail(at(15));
+    // Edited at 14 by Telegram's clock, delivered at 16: after the window read the old text.
+    await ingestUpdate(
+      db.system,
+      editedMessage({
+        chat: group,
+        from: ann,
+        msgId: m1,
+        text: "берём у Иванова",
+        at: at(1),
+        editedAt: at(14),
+      }),
+      at(16),
+    );
+    await db.labeling.saveLabeling(w1, onePlan(w1), meta, at(17));
+    const again = await claimOrFail(at(18));
+    expect(again.chunkId).toBe(w1.chunkId);
+    expect(again.messages[0]?.text).toBe("берём у Иванова");
+  });
+
+  it("starts counting failures again after a window is saved", async () => {
+    await addGroup();
+    await say("берём у Сидорова", at(1));
+    const w = await claimOrFail(at(15));
+    await db.labeling.failWindow(w, "bad answer", at(25));
+    const again = await claimOrFail(at(25));
+    await db.labeling.saveLabeling(again, onePlan(again), meta, at(26));
+    const [row] = await db.sql`select attempts::int from chunks where id = ${w.chunkId}`;
+    expect(row?.attempts).toBe(0);
   });
 });
 

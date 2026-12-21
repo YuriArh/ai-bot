@@ -74,12 +74,12 @@ function groupStore(db: Db, groupId: GroupId): GroupStore {
       });
     },
 
-    async applyEdit(m, { insertIfMissing }) {
-      const set = { text: m.text, editedAt: m.editedAt };
+    async applyEdit(m, { insertIfMissing, receivedAt }) {
+      const set = { text: m.text, editedAt: m.editedAt, editReceivedAt: receivedAt };
       if (insertIfMissing) {
         await db
           .insert(messages)
-          .values(messageRow(groupId, m))
+          .values({ ...messageRow(groupId, m), editReceivedAt: receivedAt })
           .onConflictDoUpdate({
             target: [messages.groupId, messages.tgChatId, messages.msgId],
             set,

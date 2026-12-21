@@ -78,6 +78,8 @@ export const messages = pgTable(
     senderChatTitle: text("sender_chat_title"),
     sentAt: at("sent_at").notNull(),
     editedAt: at("edited_at"),
+    // When the last edit reached us, by our clock (Telegram's edit_date can be older than that).
+    editReceivedAt: at("edit_received_at"),
     text: text("text").notNull(),
     replyToMsgId: tgId("reply_to_msg_id"),
     threadId: bigint("thread_id", { mode: "number" }),

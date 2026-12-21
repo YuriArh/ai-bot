@@ -142,6 +142,7 @@ describe("checking the labeling answer", () => {
         cards: [
           card({ type: "task", due: "2026-12-25" }),
           card({ type: "task", due: "к пятнице" }),
+          card({ type: "task", due: "2026-02-30" }),
           card({ type: "decision", due: "2026-12-25", sharpness: 3 }),
           card({ type: "dispute", sharpness: 3 }),
         ],
@@ -149,6 +150,7 @@ describe("checking the labeling answer", () => {
     );
     expect(r.ok && r.plan.cards.map((c) => [c.due, c.sharpness])).toEqual([
       ["2026-12-25", null],
+      [null, null],
       [null, null],
       [null, null],
       [null, 3],
