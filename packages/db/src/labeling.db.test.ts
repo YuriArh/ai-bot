@@ -354,6 +354,74 @@ describe("review fixes", () => {
     expect(again.messages[0]?.text).toBe("берём у Иванова");
   });
 
+  it("does not show a relabeled window the cards later windows added to an earlier topic", async () => {
+    const g = await addGroup();
+    await say("что на складе?", at(1));
+    const w0 = await claimOrFail(at(15));
+    await db.labeling.saveLabeling(
+      w0,
+      onePlan(w0, { card: { summary: "Склад пуст" } }),
+      meta,
+      at(16),
+    );
+    const store = (await rows.topics(g))[0]?.id as number;
+    const m1 = await say("берём у Сидорова", at(60));
+    const w1 = await claimOrFail(at(75));
+    await db.labeling.saveLabeling(
+      w1,
+      onePlan(w1, { existingId: store, card: { summary: "Сидоров" } }),
+      meta,
+      at(76),
+    );
+    await say("склад заполнили", at(120));
+    const w2 = await claimOrFail(at(135));
+    await db.labeling.saveLabeling(
+      w2,
+      onePlan(w2, { existingId: store, card: { summary: "Склад полон" } }),
+      meta,
+      at(136),
+    );
+
+    await ingestUpdate(
+      db.system,
+      editedMessage({
+        chat: group,
+        from: ann,
+        msgId: m1,
+        text: "берём у Иванова",
+        at: at(60),
+        editedAt: at(140),
+      }),
+      at(140),
+    );
+    const again = await claimOrFail(at(141));
+    expect(again.chunkId).toBe(w1.chunkId);
+    expect(again.memory.flatMap((t) => t.cards.map((c) => c.summary))).toEqual(["Склад пуст"]);
+  });
+
+  it("relabels a window when an edit is stored after the window read the message", async () => {
+    await addGroup();
+    const m1 = await say("берём у Сидорова", at(1));
+    // The edit took its clock reading before the claim, and is written after the claim read.
+    const w1 = await claimOrFail(at(15));
+    await ingestUpdate(
+      db.system,
+      editedMessage({
+        chat: group,
+        from: ann,
+        msgId: m1,
+        text: "берём у Иванова",
+        at: at(1),
+        editedAt: at(14),
+      }),
+      at(14),
+    );
+    await db.labeling.saveLabeling(w1, onePlan(w1), meta, at(17));
+    const again = await claimOrFail(at(18));
+    expect(again.chunkId).toBe(w1.chunkId);
+    expect(again.messages[0]?.text).toBe("берём у Иванова");
+  });
+
   it("starts counting failures again after a window is saved", async () => {
     await addGroup();
     await say("берём у Сидорова", at(1));

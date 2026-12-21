@@ -78,8 +78,10 @@ export const messages = pgTable(
     senderChatTitle: text("sender_chat_title"),
     sentAt: at("sent_at").notNull(),
     editedAt: at("edited_at"),
-    // When the last edit reached us, by our clock (Telegram's edit_date can be older than that).
-    editReceivedAt: at("edit_received_at"),
+    // How many edits were stored: labeling relabels a window that read an older version. A
+    // counter, not a time: an edit can be stored after a window read the message, yet carry an
+    // older time by any clock.
+    editVersion: bigint("edit_version", { mode: "number" }).notNull().default(0),
     text: text("text").notNull(),
     replyToMsgId: tgId("reply_to_msg_id"),
     threadId: bigint("thread_id", { mode: "number" }),
@@ -176,6 +178,8 @@ export const messageTopics = pgTable(
     chunkId: bigint("chunk_id", { mode: "number" })
       .notNull()
       .references(() => chunks.id, { onDelete: "cascade" }),
+    // The message's edit_version when the window read it.
+    readVersion: bigint("read_version", { mode: "number" }).notNull().default(0),
     // Null until the window is saved; a deleted topic sends its messages back to be labeled.
     topicId: bigint("topic_id", { mode: "number" }).references(() => topics.id, {
       onDelete: "cascade",

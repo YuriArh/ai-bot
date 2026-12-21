@@ -58,8 +58,8 @@ const calls: Record<keyof GroupStore, (a: GroupStore) => Promise<unknown>> = {
   saveMessage: (a) => a.saveMessage(msg(-2, 1, "чужое сообщение")),
   applyEdit: async (a) => {
     const edit = { ...msg(-2, 1, "чужая правка"), editedAt: new Date("2027-01-01") };
-    await a.applyEdit(edit, { insertIfMissing: false, receivedAt: edit.editedAt });
-    await a.applyEdit(edit, { insertIfMissing: true, receivedAt: edit.editedAt });
+    await a.applyEdit(edit, { insertIfMissing: false });
+    await a.applyEdit(edit, { insertIfMissing: true });
   },
 };
 

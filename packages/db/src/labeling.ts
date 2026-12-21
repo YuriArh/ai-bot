@@ -17,7 +17,7 @@ import {
   type Window,
   type WindowMessage,
 } from "@ai-chat/domain";
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type * as schema from "./schema.ts";
 import {
@@ -242,7 +242,7 @@ async function takeOver(tx: Tx, now: Date): Promise<Claimed | undefined> {
       or (c.status = 'failed' and c.retry_at <= ${at}::timestamptz)
       or (c.status = 'done' and exists (
         select 1 from message_topics mt join messages m on m.id = mt.message_id
-        where mt.chunk_id = c.id and m.edit_received_at > c.claimed_at)))
+        where mt.chunk_id = c.id and m.edit_version > mt.read_version)))
     and not exists (
       select 1 from chunks r where r.group_id = c.group_id and r.status = 'running' and r.id <> c.id)
     order by c.id
@@ -325,6 +325,7 @@ async function readWindow(tx: Tx, c: Claimed): Promise<Window> {
     text: messages.text,
     replyToMsgId: messages.replyToMsgId,
     threadId: messages.threadId,
+    editVersion: messages.editVersion,
   };
   const byAuthor = and(
     eq(members.groupId, messages.groupId),
@@ -339,6 +340,14 @@ async function readWindow(tx: Tx, c: Claimed): Promise<Window> {
     .orderBy(asc(messages.sentAt), asc(messages.id));
   const first = own[0];
   if (!first) throw new Error(`window ${c.chunkId} has no messages`);
+  // The versions come from the same read as the texts: an edit stored after it raises the
+  // message's version above what is recorded here, and the window is labeled again.
+  for (const m of own) {
+    await tx
+      .update(messageTopics)
+      .set({ readVersion: m.editVersion })
+      .where(and(eq(messageTopics.messageId, m.id), eq(messageTopics.chunkId, c.chunkId)));
+  }
   const context = (
     await tx
       .select(fields)
@@ -405,7 +414,8 @@ async function readWindow(tx: Tx, c: Claimed): Promise<Window> {
       section: row.section,
       lastMessageAt: new Date(row.last_at),
     };
-    // The window's own cards are not shown: they are about to be replaced.
+    // Only cards of earlier windows (a group's windows are made in order): the window's own are
+    // about to be replaced, and later ones did not exist when its messages were written.
     const own = await tx
       .select({ id: cards.id, type: cards.type, summary: cards.summary, status: cards.taskStatus })
       .from(cards)
@@ -414,7 +424,7 @@ async function readWindow(tx: Tx, c: Claimed): Promise<Window> {
           eq(cards.topicId, t.id),
           eq(cards.groupId, c.groupId),
           isNull(cards.replacedBy),
-          ne(cards.chunkId, c.chunkId),
+          lt(cards.chunkId, c.chunkId),
         ),
       )
       .orderBy(desc(cards.createdAt), desc(cards.id))

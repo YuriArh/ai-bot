@@ -34,15 +34,11 @@ export interface GroupStore {
   /** Inserts once; a repeat of the same update changes nothing. */
   saveMessage(message: IncomingMessage): Promise<void>;
   /**
-   * Updates a stored message's text. If it is not stored, inserts it only when `insertIfMissing`
-   * (its original never arrived). `receivedAt` is our clock, not Telegram's edit date: labeling
-   * relabels a window when an edit reached us after the window was read. Returns whether a row
-   * was written.
+   * Updates a stored message's text and counts the edit in its version, which labeling compares
+   * with the version a window read. If it is not stored, inserts it only when `insertIfMissing`
+   * (its original never arrived). Returns whether a row was written.
    */
-  applyEdit(
-    message: IncomingMessage,
-    opts: { insertIfMissing: boolean; receivedAt: Date },
-  ): Promise<boolean>;
+  applyEdit(message: IncomingMessage, opts: { insertIfMissing: boolean }): Promise<boolean>;
 }
 
 export type IngestResult =
@@ -104,7 +100,7 @@ export async function ingestUpdate(
         // A stored message is always updated, also one kept through a removal and restore; an
         // unknown one is added only if it was sent after the bot joined.
         const insertIfMissing = editIsTracked(m.sentAt, group.joinedAt);
-        if (!(await g.applyEdit(m, { insertIfMissing, receivedAt: now }))) {
+        if (!(await g.applyEdit(m, { insertIfMissing }))) {
           return { kind: "skipped", reason: "edit-before-join", updateId, chatId: m.chatId };
         }
       } else {

@@ -74,7 +74,7 @@ export function checkAnswer(w: Window, answer: LabelingAnswer): CheckResult {
 
   const topicIndex = new Map<string, number>();
   const topics: PlannedTopic[] = [];
-  const assigned = new Set<number>();
+  const assigned = new Map<number, number>();
   for (const t of answer.topics) {
     if (topicIndex.has(t.key)) return fail(`topic key "${t.key}" is used twice`);
     const open = keys.topics.get(t.key);
@@ -86,7 +86,7 @@ export function checkAnswer(w: Window, answer: LabelingAnswer): CheckResult {
     if (!open && own.length === 0) return fail(`new topic "${t.key}" has no new messages`);
     for (const n of own) {
       if (assigned.has(n)) return fail(`message ${n} is in two topics`);
-      assigned.add(n);
+      assigned.set(n, topics.length);
     }
     const threads = new Set(own.map((n) => keys.messageByNumber.get(n)?.threadId ?? null));
     if (threads.size > 1) return fail(`topic "${t.key}" mixes messages of different forum topics`);
@@ -118,6 +118,12 @@ export function checkAnswer(w: Window, answer: LabelingAnswer): CheckResult {
     }
     if (!c.messages.some((n) => newNumbers.has(n))) {
       dropped.push(`card ${i}: cites only context messages`);
+      continue;
+    }
+    // A card lives where its talk is. Otherwise a topic could hold a card and none of that
+    // window's messages, and relabeling another window could empty it and delete the card.
+    if (!c.messages.some((n) => assigned.get(n) === topic)) {
+      dropped.push(`card ${i}: none of its new messages is in its topic`);
       continue;
     }
     cardIndex.set(i, cards.length);

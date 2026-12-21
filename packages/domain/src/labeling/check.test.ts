@@ -135,6 +135,13 @@ describe("checking the labeling answer", () => {
     expect(r.ok && r.plan.dropped).toHaveLength(3);
   });
 
+  it("drops a card put in a topic none of its new messages is in", () => {
+    // Message 5 is in new1; a card citing only 5 cannot sit in t1.
+    const r = checkAnswer(window, answer({ cards: [card({ topic: "t1", messages: [5] })] }));
+    expect(r.ok && r.plan.cards).toHaveLength(0);
+    expect(r.ok && r.plan.dropped).toEqual(["card 0: none of its new messages is in its topic"]);
+  });
+
   it("keeps a due date only on tasks and sharpness only on disputes", () => {
     const r = checkAnswer(
       window,
