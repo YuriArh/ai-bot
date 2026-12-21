@@ -1,0 +1,23 @@
+{
+  "name": "@ai-chat/label-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "import": "tsx --env-file-if-exists=../../.env.local src/import.ts",
+    "compare": "tsx --env-file-if-exists=../../.env.local src/compare.ts"
+  },
+  "dependencies": {
+    "@ai-chat/db": "workspace:*",
+    "@ai-chat/domain": "workspace:*",
+    "@ai-chat/env": "workspace:*",
+    "@ai-chat/llm": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@ai-chat/typescript-config": "workspace:*",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16"
+  }
+}

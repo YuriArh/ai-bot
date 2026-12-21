@@ -18,6 +18,8 @@
     "db:stop": "docker compose stop db",
     "db:generate": "pnpm --filter @ai-chat/db exec drizzle-kit generate",
     "db:studio": "pnpm --filter @ai-chat/db exec node --env-file-if-exists=../../.env.local node_modules/drizzle-kit/bin.cjs studio",
+    "export:import": "pnpm --filter @ai-chat/label-lab run import",
+    "label:compare": "pnpm --filter @ai-chat/label-lab run compare",
     "db:migrate": "pnpm --filter @ai-chat/db exec tsx --env-file-if-exists=../../.env.local src/migrate-cli.ts"
   },
   "devDependencies": {

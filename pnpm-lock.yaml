@@ -297,6 +297,34 @@ importers:
 
   packages/typescript-config: {}
 
+  tools/label-lab:
+    dependencies:
+      '@ai-chat/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@ai-chat/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@ai-chat/env':
+        specifier: workspace:*
+        version: link:../../packages/env
+      '@ai-chat/llm':
+        specifier: workspace:*
+        version: link:../../packages/llm
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@ai-chat/typescript-config':
+        specifier: workspace:*
+        version: link:../../packages/typescript-config
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
+
 packages:
 
   '@ai-sdk/gateway@4.0.176':

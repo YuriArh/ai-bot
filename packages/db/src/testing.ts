@@ -5,10 +5,15 @@ import { runMigrations } from "./migrate.ts";
 
 /** A database in the local container; anything not local and not *_test is refused. */
 export function testDatabaseUrl(name = "ai_chat_test"): string {
+  if (!name.endsWith("_test")) throw new Error("a test database must be named *_test");
+  return localDatabaseUrl(name);
+}
+
+/** A database in the local container (`compose.yaml`), never a remote one. */
+export function localDatabaseUrl(name: string): string {
   const url = `postgresql://postgres:postgres@127.0.0.1:54322/${name}`;
-  const u = new URL(url);
-  if (!["127.0.0.1", "localhost"].includes(u.hostname) || !u.pathname.endsWith("_test")) {
-    throw new Error("a test database must be local and named *_test");
+  if (!["127.0.0.1", "localhost"].includes(new URL(url).hostname)) {
+    throw new Error("only the local container may be recreated");
   }
   return url;
 }
@@ -19,8 +24,13 @@ export default function setup(): Promise<void> {
 }
 
 /** Recreates a test database and applies every migration. */
-export async function setupTestDatabase(name: string): Promise<void> {
-  const url = testDatabaseUrl(name);
+export function setupTestDatabase(name: string): Promise<void> {
+  return recreateLocalDatabase(testDatabaseUrl(name));
+}
+
+/** Drops and creates a database in the local container, then applies every migration. */
+export async function recreateLocalDatabase(url: string): Promise<void> {
+  const name = new URL(url).pathname.slice(1);
   const admin = postgres(url.replace(/\/[^/?]+(\?|$)/, "/postgres$1"), {
     max: 1,
     onnotice: () => {},

@@ -19,6 +19,8 @@ pnpm dev                   # server in watch mode, dev bot by long polling (D41)
 pnpm db:start / db:stop    # local Postgres 17 + pgvector container (compose.yaml)
 pnpm db:generate / db:migrate                    # drizzle-kit migration from the schema / apply (forward only)
 pnpm db:studio                                   # Drizzle Studio on the local DB (https://local.drizzle.studio)
+pnpm export:import <export folder>               # Telegram Desktop JSON export of one chat -> local dev DB (sleeping group)
+pnpm label:compare <export folder> [--go]        # price estimate; with --go (owner's «го») 3 models label it -> compare.html beside the export
 pnpm --filter @ai-chat/server exec vitest run src/webhook.test.ts -t "<test name>"   # one test
 pnpm exec hono request /health apps/server/src/app.ts                            # call a route
 ```
@@ -35,6 +37,7 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disabl
   - `packages/llm` (`@ai-chat/llm`): the only code that imports the AI SDK and OpenRouter; implements the domain's model interfaces with the privacy routing flags on every request.
   - `packages/env` (`@ai-chat/env`): `loadConfig()` (zod). Errors name the bad variables, never their values. Add new variables there.
   - `packages/typescript-config`: the shared `base.json` every `tsconfig.json` extends.
+  - `tools/label-lab` (`@ai-chat/label-lab`): development only, never deployed: export import and the model comparison (D54); its scratch database is `ai_chat_lab`.
 - Packages are consumed as TypeScript source: each exports `./src/index.ts`, imports use `.ts` extensions (`allowImportingTsExtensions`, `verbatimModuleSyntax`), nothing is built; `tsx` runs it. TypeScript 7, strict with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
 - `createApp()` builds routes without side effects so tests use `app.request()`; `index.ts` does the wiring and `serve()`. The default export in `app.ts` exists only for Hono CLI.
 - Biome is the linter and formatter (no ESLint/Prettier).

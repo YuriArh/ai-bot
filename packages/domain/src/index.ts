@@ -18,7 +18,7 @@ export {
   labelNextWindow,
   type ModelUsage,
 } from "./labeling/label-window.ts";
-export { LABELING_PROMPT_VERSION } from "./labeling/prompt.ts";
+export { LABELING_INSTRUCTIONS, LABELING_PROMPT_VERSION } from "./labeling/prompt.ts";
 export { LabelingAnswer } from "./labeling/schema.ts";
 export {
   ACTIVE_MS,
@@ -26,6 +26,7 @@ export {
   LEASE_MS,
   MEMORY_CARDS_PER_TOPIC,
   MEMORY_TOPICS,
+  MESSAGE_CHARS,
   type MemoryTopic,
   QUIET_MS,
   TOPIC_OPEN_MS,
