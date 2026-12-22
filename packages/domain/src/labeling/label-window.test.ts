@@ -99,24 +99,13 @@ describe("labeling one window", () => {
     expect(f.log).toEqual(["usage", "save 1"]);
   });
 
-  it("asks once more with the error, and saves the corrected answer", async () => {
-    const f = fakes([{ topics: [] }, good]);
-    const r = await labelNextWindow(f.store, f.model, () => now);
-    expect(r.kind).toBe("labeled");
-    expect(f.calls[1]).toContain("Your previous answer was rejected");
-    expect(f.log).toEqual(["usage", "usage", "save 1"]);
-  });
-
-  it("fails the window after two rejected answers and retries it in 10 minutes; both calls are paid for", async () => {
+  it("fails the window on a rejected answer without asking again, and retries it in 10 minutes", async () => {
     const bad = { ...good, topics: [] };
-    const f = fakes([bad, bad]);
+    const f = fakes([bad, good]);
     const r = await labelNextWindow(f.store, f.model, () => now);
     expect(r).toMatchObject({ kind: "failed", willRetry: true });
-    expect(f.log).toEqual([
-      "usage",
-      "usage",
-      "fail 2026-12-21T10:10:00.000Z messages 1 are in no topic",
-    ]);
+    expect(f.calls).toHaveLength(1);
+    expect(f.log).toEqual(["usage", "fail 2026-12-21T10:10:00.000Z messages 1 are in no topic"]);
   });
 
   it("does not ask again when the answer was cut at the output limit: the same call would be cut again", async () => {

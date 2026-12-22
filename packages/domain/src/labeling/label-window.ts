@@ -51,9 +51,8 @@ export type LabelingResult =
   | { kind: "lease-lost"; groupId: GroupId };
 
 /**
- * Labels one window: claim it, ask the model, check the answer, save. A rejected answer is asked
- * again once with the error, so the model can fix its format; a second rejection, a cut answer or
- * a failed call releases the window to be retried later (`retryAt`).
+ * Labels one window: claim it, ask the model once, check the answer, save. A rejected or cut
+ * answer, or a failed call, releases the window to be retried later (`retryAt`).
  */
 export async function labelNextWindow(
   store: LabelingStore,
@@ -63,22 +62,21 @@ export async function labelNextWindow(
   const w = await store.claimNextWindow(now());
   if (!w) return { kind: "idle" };
 
+  // One call per claim: a rejected or cut answer fails the window, and the schedule (`retryAt`)
+  // tries it later. Asking again at once with the error cost a second call and rarely helped.
   let checked: CheckResult | undefined;
   let lastModel = "";
   let error = "";
   try {
-    for (let attempt = 0; attempt < 2 && !checked?.ok; attempt++) {
-      const prompt =
-        error === ""
-          ? describeWindow(w)
-          : `${describeWindow(w)}\n\nYour previous answer was rejected: ${error}. Answer again.`;
-      const answer = await model.ask({ instructions: LABELING_INSTRUCTIONS, prompt });
-      await store.recordUsage(w.groupId, answer.usage, now());
-      lastModel = answer.usage.model;
-      if (answer.kind === "cut") {
-        error = "the answer was cut at the output limit";
-        break;
-      }
+    const answer = await model.ask({
+      instructions: LABELING_INSTRUCTIONS,
+      prompt: describeWindow(w),
+    });
+    await store.recordUsage(w.groupId, answer.usage, now());
+    lastModel = answer.usage.model;
+    if (answer.kind === "cut") {
+      error = "the answer was cut at the output limit";
+    } else {
       const parsed = LabelingAnswer.safeParse(answer.output);
       checked = parsed.success
         ? checkAnswer(w, parsed.data)

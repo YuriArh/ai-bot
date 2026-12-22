@@ -79,7 +79,9 @@ const unknown = est.perModel.filter((m) => m.usd === null);
 if (unknown.length > 0)
   throw new Error(`unknown models: ${unknown.map((m) => m.model).join(", ")}`);
 const total = est.perModel.reduce((sum, m) => sum + (m.usd ?? 0), 0);
-console.log(`  total ~$${total.toFixed(3)} (a rejected answer asks once more: up to twice that)`);
+console.log(
+  `  total ~$${total.toFixed(3)} (one call per window; a failed window is not asked again)`,
+);
 if (!values.go) {
   console.log("Nothing was sent. To run it: pnpm label:compare <folder> --go");
   process.exit(0);
