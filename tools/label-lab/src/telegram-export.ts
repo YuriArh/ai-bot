@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { z } from "zod";
 
 // A Telegram Desktop JSON export of one chat (`result.json`). Only what labeling needs is read;
@@ -137,4 +139,19 @@ export function toUpdates(
     updates.push({ update_id: updateId++, message });
   }
   return updates;
+}
+
+/** Reads `result.json` from an export folder, or says what the folder holds instead. */
+export function readExport(folder: string): ChatExport {
+  const file = join(folder, "result.json");
+  if (!existsSync(folder)) throw new Error(`No folder ${folder}.`);
+  if (!existsSync(file)) {
+    const html = existsSync(join(folder, "messages.html"));
+    throw new Error(
+      html
+        ? `${folder} is an HTML export: export the chat again with "Format: Machine-readable JSON".`
+        : `No result.json in ${folder}: give the folder Telegram Desktop wrote, with "Format: Machine-readable JSON".`,
+    );
+  }
+  return ChatExport.parse(JSON.parse(readFileSync(file, "utf8")));
 }

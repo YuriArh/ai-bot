@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { openTestDb } from "@ai-chat/db/testing";
 import { ingestUpdate } from "@ai-chat/domain";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -8,6 +11,7 @@ import {
   ChatExport,
   lastDays,
   plainText,
+  readExport,
   sentAt,
   talk,
   toUpdates,
@@ -159,5 +163,14 @@ describe("a Telegram Desktop export", () => {
     expect(html).toContain("Голосовых и видео-кружков: 25%");
     expect(html).toContain("&lt;script&gt;");
     expect(html).not.toContain("<script>");
+  });
+});
+
+describe("readExport", () => {
+  it("says an HTML export is not the JSON one", () => {
+    const dir = mkdtempSync(join(tmpdir(), "export-"));
+    writeFileSync(join(dir, "messages.html"), "<html></html>");
+    expect(() => readExport(dir)).toThrow(/HTML export.*Machine-readable JSON/);
+    expect(() => readExport(join(dir, "none"))).toThrow(/No folder/);
   });
 });

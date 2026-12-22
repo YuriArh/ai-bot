@@ -2,7 +2,7 @@
 // Without --go: an estimate of the price, and nothing is sent. With --go (the owner's «го»): the
 // last days of the export are labeled by each model in a scratch database, and compare.html is
 // written next to the export.
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { openLabDb } from "@ai-chat/db/lab";
@@ -13,8 +13,8 @@ import { estimate, parsePrices } from "./estimate.ts";
 import { type ModelRun, renderCompare } from "./report.ts";
 import {
   botApiChatId,
-  ChatExport,
   lastDays,
+  readExport,
   sentAt,
   talk,
   toUpdates,
@@ -47,7 +47,7 @@ const models = values.models ? values.models.split(",").map((m) => m.trim()) : C
 const days = Number(values.days);
 if (!Number.isInteger(days) || days < 1) throw new Error("--days must be a whole number of days");
 
-const e = ChatExport.parse(JSON.parse(readFileSync(join(folder, "result.json"), "utf8")));
+const e = readExport(folder);
 const messages = lastDays(talk(e), days);
 const firstMessage = messages[0];
 const lastMessage = messages.at(-1);
