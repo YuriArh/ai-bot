@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import { openLabDb } from "@ai-chat/db/lab";
 import { ingestUpdate, LABELING_PROMPT_VERSION, labelNextWindow } from "@ai-chat/domain";
 import { loadConfig } from "@ai-chat/env";
-import { labelingModel } from "@ai-chat/llm";
+import { labelingModel, type ReasoningEffort } from "@ai-chat/llm";
 import { estimate, parsePrices } from "./estimate.ts";
 import { type ModelRun, renderCompare } from "./report.ts";
 import {
@@ -23,10 +23,15 @@ import {
 
 // The candidates of D54: each has a zero-data-retention endpoint with structured output on
 // OpenRouter (checked 2026-12-21).
-const CANDIDATES = [
-  "anthropic/claude-haiku-5.5",
-  "deepseek/deepseek-v4.1-flash",
-  "z-ai/glm-5.3-flash",
+// Reasoning is paid and shares the output limit, so it is set per model from what a run showed.
+// Haiku reasons by default and labels badly without it (second run: 2 windows of 7 with "none").
+// DeepSeek labels all windows with none. GLM cannot turn reasoning off ("low" is its least); at
+// its default it spent the whole limit thinking and answered nothing. A model named with
+// --models runs at its own default.
+const CANDIDATES: { model: string; reasoning?: ReasoningEffort }[] = [
+  { model: "anthropic/claude-haiku-5.5" },
+  { model: "deepseek/deepseek-v4.1-flash", reasoning: "none" },
+  { model: "z-ai/glm-5.3-flash", reasoning: "low" },
 ];
 const MODELS_URL = "https://openrouter.ai/api/v1/models";
 
@@ -43,7 +48,11 @@ if (!arg)
   throw new Error("usage: pnpm label:compare <export folder> [--go] [--models a,b] [--days 14]");
 // pnpm runs the script in this package; a relative path means the folder the owner typed it in.
 const folder = resolve(process.env.INIT_CWD ?? process.cwd(), arg);
-const models = values.models ? values.models.split(",").map((m) => m.trim()) : CANDIDATES;
+const candidates: { model: string; reasoning?: ReasoningEffort }[] = values.models
+  ? values.models.split(",").map((m) => ({ model: m.trim() }))
+  : CANDIDATES;
+const models = candidates.map((c) => c.model);
+const effortOf = (model: string) => candidates.find((c) => c.model === model)?.reasoning;
 const days = Number(values.days);
 if (!Number.isInteger(days) || days < 1) throw new Error("--days must be a whole number of days");
 
@@ -60,7 +69,7 @@ console.log(
     ` ~${est.inputTokens.toLocaleString("en")} input and up to ${est.outputTokens.toLocaleString("en")} output tokens per model`,
 );
 for (const m of est.perModel) {
-  const effort = prices.get(m.model)?.reasoning;
+  const effort = effortOf(m.model);
   console.log(
     `  ${m.model}: ${m.usd === null ? "not on OpenRouter" : `~$${m.usd.toFixed(3)}`}` +
       (effort ? `, reasoning ${effort}` : ""),
@@ -91,7 +100,7 @@ try {
       if (r.kind === "joined") groupId = r.groupId;
     }
     if (!groupId) throw new Error("the export replay did not create a group");
-    const reasoning = prices.get(model)?.reasoning;
+    const reasoning = effortOf(model);
     const llm = labelingModel({ apiKey, model, ...(reasoning && { reasoning }) });
     const started = performance.now();
     for (;;) {

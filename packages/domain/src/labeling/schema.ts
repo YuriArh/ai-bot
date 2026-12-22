@@ -7,7 +7,9 @@ import { CARD_TYPES } from "./window.ts";
 // their cards ("c1"); new topics get keys the model makes up ("new1"). Lengths are cut by the check
 // (`TEXT_LIMITS`), not refused here.
 
-const Key = z.string().min(1).max(20);
+// No length limit: a key the model mistypes (a topic's title instead of "t1") is not a key the
+// check knows, and only what refers to it is dropped.
+const Key = z.string().min(1);
 
 export const LabelingAnswer = z.object({
   topics: z.array(

@@ -139,9 +139,22 @@ describe("checking the labeling answer", () => {
     expect(r).toEqual({ ok: false, error: 'new topic "new1" has no new messages' });
   });
 
-  it("fails on a topic key that is neither open nor new", () => {
-    const r = checkAnswer(window, answer({ topics: [topic("t9", [3, 4, 5])] }));
-    expect(r.ok).toBe(false);
+  it("takes a topic key that is not an open topic as a new topic, with its cards", () => {
+    const r = checkAnswer(
+      window,
+      answer({ topics: [topic("t9", [3, 4, 5])], cards: [card({ topic: "t9" })] }),
+    );
+    if (!r.ok) throw new Error(r.error);
+    expect(r.plan.topics[0]?.existingId).toBeNull();
+    expect(r.plan.cards).toHaveLength(1);
+  });
+
+  it("drops a card whose topic is not a key at all, rather than refusing the answer", () => {
+    const title = "Поставка цемента от Сидорова";
+    const a = answer({ cards: [card({ topic: title })] });
+    expect(LabelingAnswer.safeParse(a).success).toBe(true);
+    const r = checkAnswer(window, a);
+    expect(r.ok && r.plan.dropped).toEqual([`card 0: unknown topic "${title}"`]);
   });
 
   it("ignores context messages put into a topic: they keep their earlier topic", () => {

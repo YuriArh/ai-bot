@@ -10,8 +10,7 @@ import {
 
 // Turns the model's answer, written in the keys it was shown, into a plan of database writes,
 // and enforces the rules the model is only asked to follow (D49). A broken structure (a new message
-// in no topic or in two, an unknown topic key) fails the whole answer: it is retried once with the
-// error. A bad card is dropped on its own, with the reason, so one mistake does not cost the window.
+// in no topic or in two) fails the whole answer: it is retried once with the error. A bad card is dropped on its own, with the reason, so one mistake does not cost the window.
 
 export type PlannedTopic = {
   /** The open topic it continues, or null for a new topic. */
@@ -84,9 +83,8 @@ export function checkAnswer(w: Window, answer: LabelingAnswer): CheckResult {
   for (const t of answer.topics) {
     if (topicIndex.has(t.key)) return fail(`topic key "${t.key}" is used twice`);
     const open = keys.topics.get(t.key);
-    if (!open && !t.key.startsWith("new")) {
-      return fail(`topic key "${t.key}" is neither an open topic nor a new key like "new1"`);
-    }
+    // A key that is not an open topic starts a new topic, whatever it looks like ("new1", or a
+    // made-up "t4"): the cards that name it go with it.
     const own = t.messages.filter((n) => newNumbers.has(n));
     // An empty new topic would be deleted on save, and the cards in it with it.
     if (!open && own.length === 0) return fail(`new topic "${t.key}" has no new messages`);
