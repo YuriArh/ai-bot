@@ -14,6 +14,9 @@ export const TOPIC_OPEN_MS = 7 * 24 * 60 * 60 * 1000;
 /** At most this many open topics, and this many cards per topic, go into the model's memory. */
 export const MEMORY_TOPICS = 15;
 export const MEMORY_CARDS_PER_TOPIC = 3;
+/** Entities kept per topic. Providers do not all enforce an array limit in the schema, so extra
+ * entities are cut, not refused: refusing would throw away a paid answer for a detail. */
+export const TOPIC_ENTITIES = 12;
 
 export type WindowMessage = {
   id: MessageId;

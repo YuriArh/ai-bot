@@ -14,7 +14,7 @@ export const LabelingAnswer = z.object({
       key: Key.describe('An open topic\'s key ("t1") to continue it, or a new key ("new1")'),
       title: z.string().min(1).max(120),
       summary: z.string().min(1).max(1200),
-      entities: z.array(z.string().min(1).max(80)).max(12),
+      entities: z.array(z.string().min(1).max(80)),
       section: z.string().min(1).max(40),
       messages: z.array(z.number().int()).describe("Numbers of this window's new messages"),
     }),

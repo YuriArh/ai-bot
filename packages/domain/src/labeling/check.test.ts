@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { MessageId } from "../ingest/ids.ts";
 import { checkAnswer } from "./check.ts";
-import type { LabelingAnswer } from "./schema.ts";
-import type { Window, WindowMessage } from "./window.ts";
+import { LabelingAnswer } from "./schema.ts";
+import { TOPIC_ENTITIES, type Window, type WindowMessage } from "./window.ts";
 
 const at = new Date("2026-12-21T10:00:00Z");
 const msg = (id: number, opts: Partial<WindowMessage> = {}): WindowMessage => ({
@@ -69,6 +69,20 @@ const answer = (over: Partial<LabelingAnswer> = {}): LabelingAnswer => ({
 });
 
 describe("checking the labeling answer", () => {
+  it("keeps the first entities of a topic that lists too many, rather than refusing the paid answer", () => {
+    const many = Array.from({ length: TOPIC_ENTITIES + 3 }, (_, i) => `e${i}`);
+    const r = checkAnswer(
+      window,
+      answer({ topics: [{ ...topic("t1", [3, 4, 5]), entities: many }] }),
+    );
+    if (!r.ok) throw new Error(r.error);
+    expect(r.plan.topics[0]?.entities).toEqual(many.slice(0, TOPIC_ENTITIES));
+    expect(
+      LabelingAnswer.safeParse(answer({ topics: [{ ...topic("t1", [3]), entities: many }] }))
+        .success,
+    ).toBe(true);
+  });
+
   it("maps window numbers and keys back to ids", () => {
     const r = checkAnswer(
       window,

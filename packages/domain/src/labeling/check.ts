@@ -1,6 +1,6 @@
 import type { MessageId } from "../ingest/ids.ts";
 import type { LabelingAnswer } from "./schema.ts";
-import type { CardType, Window, WindowMessage } from "./window.ts";
+import { type CardType, TOPIC_ENTITIES, type Window, type WindowMessage } from "./window.ts";
 
 // Turns the model's answer, written in the keys it was shown, into a plan of database writes,
 // and enforces the rules the model is only asked to follow (D49). A broken structure (a new message
@@ -95,7 +95,7 @@ export function checkAnswer(w: Window, answer: LabelingAnswer): CheckResult {
       existingId: open?.id ?? null,
       title: t.title,
       summary: t.summary,
-      entities: t.entities,
+      entities: t.entities.slice(0, TOPIC_ENTITIES),
       section: t.section,
       messageIds: own.map((n) => idOf(keys.messageByNumber, n)),
     });

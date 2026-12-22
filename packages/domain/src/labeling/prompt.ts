@@ -1,8 +1,8 @@
 import { windowKeys } from "./check.ts";
-import { MESSAGE_CHARS, type Window } from "./window.ts";
+import { MESSAGE_CHARS, TOPIC_ENTITIES, type Window } from "./window.ts";
 
 /** Written into every topic and card, so records made by an older prompt can be found and redone. */
-export const LABELING_PROMPT_VERSION = "labeling-2";
+export const LABELING_PROMPT_VERSION = "labeling-3";
 
 // The instructions are the same for every call, so providers that cache prompts reuse them; the
 // window comes after them.
@@ -11,7 +11,7 @@ export const LABELING_INSTRUCTIONS = `You index a work group chat so that people
 You get one window of the chat: numbered messages (one per line, the text as a JSON string), some marked [context] (already indexed, shown only to help you understand the new ones), the chat's open topics with their keys ("t1") and cards ("c1"), and the chat's sections.
 
 Return JSON with:
-1. topics: put every new (not [context]) message into exactly one topic. Continue an open topic by its key when the message belongs to it; otherwise open a new topic with a key like "new1". A reply almost always belongs to the topic of the message it answers. Messages of different forum threads never share a topic. For each topic you return, write a title (a few words), a summary of 3-5 sentences of what was discussed and concluded so far (for a continued topic, the updated summary of the whole topic), entities (projects, products, people's roles, places, numbers people may search for) and a section: reuse one of the chat's sections when it fits, and create a new short section (1-3 words) only when none fits. Small talk goes into a topic too.
+1. topics: put every new (not [context]) message into exactly one topic. Continue an open topic by its key when the message belongs to it; otherwise open a new topic with a key like "new1". A reply almost always belongs to the topic of the message it answers. Messages of different forum threads never share a topic. For each topic you return, write a title (a few words), a summary of 3-5 sentences of what was discussed and concluded so far (for a continued topic, the updated summary of the whole topic), entities (at most ${TOPIC_ENTITIES}: projects, products, people's roles, places, numbers people may search for) and a section: reuse one of the chat's sections when it fits, and create a new short section (1-3 words) only when none fits. Small talk goes into a topic too.
 2. cards: only what people will want to find later:
    - decision: something the group decided or agreed on (not a proposal still under discussion);
    - task: someone took or was given a job; people = who does it; due = the deadline as YYYY-MM-DD if one was named, else null;
