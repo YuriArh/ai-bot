@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { openTestDb } from "@ai-chat/db/testing";
 import { ingestUpdate } from "@ai-chat/domain";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { estimate } from "./estimate.ts";
+import { estimate, parsePrices } from "./estimate.ts";
 import { renderCompare } from "./report.ts";
 import {
   botApiChatId,
@@ -116,6 +116,27 @@ describe("a Telegram Desktop export", () => {
     expect(est).toMatchObject({ messages: 3, windows: 1, outputTokens: 3000 });
     expect(est.perModel[0]?.usd).toBeCloseTo(est.inputTokens * 1e-7 + 3000 * 5e-7);
     expect(est.perModel[1]?.usd).toBeNull();
+  });
+
+  it("picks each model's lowest reasoning effort, never none where reasoning is mandatory", () => {
+    const m = parsePrices({
+      data: [
+        {
+          id: "a/optional",
+          pricing: {},
+          reasoning: { mandatory: false, supported_efforts: ["high", "low", "none"] },
+        },
+        {
+          id: "b/mandatory",
+          pricing: {},
+          reasoning: { mandatory: true, supported_efforts: ["max", "high", "low"] },
+        },
+        { id: "c/plain", pricing: {} },
+      ],
+    });
+    expect(m.get("a/optional")?.reasoning).toBe("none");
+    expect(m.get("b/mandatory")?.reasoning).toBe("low");
+    expect(m.get("c/plain")?.reasoning).toBeUndefined();
   });
 
   it("renders compare.html with the chat's text escaped", () => {

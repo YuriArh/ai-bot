@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MessageId } from "../ingest/ids.ts";
 import { checkAnswer } from "./check.ts";
 import { LabelingAnswer } from "./schema.ts";
-import { TOPIC_ENTITIES, type Window, type WindowMessage } from "./window.ts";
+import { TEXT_LIMITS, TOPIC_ENTITIES, type Window, type WindowMessage } from "./window.ts";
 
 const at = new Date("2026-12-21T10:00:00Z");
 const msg = (id: number, opts: Partial<WindowMessage> = {}): WindowMessage => ({
@@ -69,6 +69,30 @@ const answer = (over: Partial<LabelingAnswer> = {}): LabelingAnswer => ({
 });
 
 describe("checking the labeling answer", () => {
+  it("cuts text longer than its limit, rather than refusing the paid answer", () => {
+    const long = (n: number) => "я".repeat(n + 5);
+    const a = answer({
+      topics: [
+        {
+          ...topic("t1", [3, 4, 5]),
+          title: long(TEXT_LIMITS.title),
+          summary: long(TEXT_LIMITS.topicSummary),
+          entities: [long(TEXT_LIMITS.entity)],
+          section: long(TEXT_LIMITS.section),
+        },
+      ],
+      cards: [card({ summary: long(TEXT_LIMITS.cardSummary) })],
+    });
+    expect(LabelingAnswer.safeParse(a).success).toBe(true);
+    const r = checkAnswer(window, a);
+    if (!r.ok) throw new Error(r.error);
+    const t = r.plan.topics[0];
+    expect([t?.title.length, t?.summary.length, t?.entities[0]?.length, t?.section.length]).toEqual(
+      [TEXT_LIMITS.title, TEXT_LIMITS.topicSummary, TEXT_LIMITS.entity, TEXT_LIMITS.section],
+    );
+    expect(r.plan.cards[0]?.summary.length).toBe(TEXT_LIMITS.cardSummary);
+  });
+
   it("keeps the first entities of a topic that lists too many, rather than refusing the paid answer", () => {
     const many = Array.from({ length: TOPIC_ENTITIES + 3 }, (_, i) => `e${i}`);
     const r = checkAnswer(

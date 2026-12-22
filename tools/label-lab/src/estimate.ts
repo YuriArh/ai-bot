@@ -1,4 +1,5 @@
 import { LABELING_INSTRUCTIONS, MESSAGE_CHARS, WINDOW_NEW } from "@ai-chat/domain";
+import type { ReasoningEffort } from "@ai-chat/llm";
 import { type ExportMessage, plainText } from "./telegram-export.ts";
 
 // A price estimate before anything is sent: one call per window, prices from OpenRouter's public
@@ -10,7 +11,14 @@ const MEMORY_CHARS = 4_000;
 const LINE_CHARS = 40;
 const ANSWER_TOKENS = 3_000;
 
-export type Price = { prompt: number; completion: number };
+/**
+ * Prices per token, and the lowest reasoning effort the model accepts: reasoning is paid and
+ * shares the output limit, so labeling asks for as little as allowed. None when the model lists
+ * no efforts (it does not reason, or OpenRouter does not say).
+ */
+export type Price = { prompt: number; completion: number; reasoning?: ReasoningEffort };
+
+const EFFORTS: readonly ReasoningEffort[] = ["none", "minimal", "low", "medium", "high"];
 
 export type Estimate = {
   messages: number;
@@ -51,14 +59,26 @@ export function estimate(
 
 /** Prices per token from OpenRouter's public model list (no key, nothing of ours is sent). */
 export function parsePrices(list: unknown): Map<string, Price> {
-  const rows = (list as { data?: { id: string; pricing?: Record<string, string> }[] }).data ?? [];
+  type Row = {
+    id: string;
+    pricing?: Record<string, string>;
+    reasoning?: { mandatory?: boolean; supported_efforts?: string[] } | null;
+  };
+  const rows = (list as { data?: Row[] }).data ?? [];
   return new Map(
-    rows.map((r) => [
-      r.id,
-      {
-        prompt: Number(r.pricing?.prompt ?? Number.NaN),
-        completion: Number(r.pricing?.completion ?? Number.NaN),
-      },
-    ]),
+    rows.map((r) => {
+      const offered = r.reasoning?.supported_efforts ?? [];
+      const reasoning = EFFORTS.find(
+        (e) => offered.includes(e) && !(e === "none" && r.reasoning?.mandatory),
+      );
+      return [
+        r.id,
+        {
+          prompt: Number(r.pricing?.prompt ?? Number.NaN),
+          completion: Number(r.pricing?.completion ?? Number.NaN),
+          ...(reasoning && { reasoning }),
+        },
+      ];
+    }),
   );
 }

@@ -10,33 +10,43 @@ import { openRouter } from "./openrouter.ts";
 
 /** Labeling stops a call after this long; the window is retried later (D49). */
 export const LABELING_TIMEOUT_MS = 60_000;
-/** Enough for 50 messages' topics and cards; a longer answer is cut and fails the schema. */
+/** Enough for 50 messages' topics and cards, reasoning included; a longer answer is cut. */
 export const LABELING_MAX_TOKENS = 8_000;
+
+/** How much a model reasons before it answers (OpenRouter `reasoning.effort`). */
+export type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high";
 
 export function labelingModel(opts: {
   apiKey: string;
   model: string;
+  /**
+   * Reasoning tokens are paid and come out of the same output limit as the answer: left at their
+   * default, DeepSeek and GLM spent all of it thinking and answered nothing. Give the lowest the
+   * model accepts ("none" where reasoning is optional). Omitted, nothing is sent, and the model's
+   * own default applies (Anthropic models then do not reason).
+   */
+  reasoning?: ReasoningEffort;
   /** Tests replace the network. */
   fetch?: typeof globalThis.fetch;
 }): LabelingModel {
-  // Reasoning tokens come out of the same output limit as the answer. Unbounded, DeepSeek and GLM
-  // spent all of it thinking and returned nothing (first comparison run); "low" is about a fifth
-  // of the limit. Every endpoint of the candidate models accepts the parameter, so
-  // require_parameters still finds providers. The reasoning text itself is not needed back.
-  const chat = openRouter(opts.apiKey, opts.fetch).chat(opts.model, {
-    reasoning: { effort: "low", exclude: true },
-  });
+  const chat = openRouter(opts.apiKey, opts.fetch).chat(
+    opts.model,
+    opts.reasoning ? { reasoning: { effort: opts.reasoning, exclude: true } } : {},
+  );
   return {
     async ask({ instructions, prompt }) {
       // The call's usage and price come from its end, which the SDK reports before it reads the
       // answer: a call that ends without a usable answer is paid for all the same.
       let usage = usageOf(opts.model, undefined, undefined);
+      let finish = "";
       const onEnd = (end: {
         response: { modelId: string };
         usage: LanguageModelUsage;
         providerMetadata: unknown;
+        finishReason: string;
       }) => {
         usage = usageOf(end.response.modelId, end.usage, end.providerMetadata);
+        finish = end.finishReason;
       };
       try {
         const result = await generateText({
@@ -50,23 +60,28 @@ export function labelingModel(opts: {
           maxRetries: 0,
           onEnd,
         });
-        return { output: outputOf(result), usage };
+        const output = outputOf(result);
+        return output === NO_OUTPUT ? { kind: "cut", usage } : { kind: "answer", output, usage };
       } catch (error) {
-        // An answer that does not match the schema is an expected outcome, and a paid one: the
-        // labeling use case checks it and asks again with the error.
         if (!NoObjectGeneratedError.isInstance(error)) throw error;
-        return { output: parseJson(error.text), usage };
+        // Stopped at the output limit, the JSON is unfinished: asking the same again would be cut
+        // again. Any other answer that misses the schema goes back to the labeling check, which
+        // asks again with the error.
+        if (finish === "length") return { kind: "cut", usage };
+        return { kind: "answer", output: parseJson(error.text), usage };
       }
     },
   };
 }
 
-/** No answer at all (cut off before any text, e.g. spent on reasoning) is a rejected answer too. */
+const NO_OUTPUT = Symbol("no output");
+
+/** No answer at all: the call stopped (at the limit, e.g. spent on reasoning) before any text. */
 function outputOf(result: { readonly output: unknown }): unknown {
   try {
     return result.output;
   } catch (error) {
-    if (NoOutputGeneratedError.isInstance(error)) return undefined;
+    if (NoOutputGeneratedError.isInstance(error)) return NO_OUTPUT;
     throw error;
   }
 }

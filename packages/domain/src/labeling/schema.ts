@@ -4,7 +4,8 @@ import { CARD_TYPES } from "./window.ts";
 // The answer the labeling model must return. Every field is required and nullable where it may be
 // absent: strict JSON schema output (OpenRouter `strict: true`) accepts no optional fields.
 // Keys refer to what the model was shown: message numbers, people ("p1"), open topics ("t1"),
-// their cards ("c1"); new topics get keys the model makes up ("new1").
+// their cards ("c1"); new topics get keys the model makes up ("new1"). Lengths are cut by the check
+// (`TEXT_LIMITS`), not refused here.
 
 const Key = z.string().min(1).max(20);
 
@@ -12,10 +13,10 @@ export const LabelingAnswer = z.object({
   topics: z.array(
     z.object({
       key: Key.describe('An open topic\'s key ("t1") to continue it, or a new key ("new1")'),
-      title: z.string().min(1).max(120),
-      summary: z.string().min(1).max(1200),
-      entities: z.array(z.string().min(1).max(80)),
-      section: z.string().min(1).max(40),
+      title: z.string().min(1),
+      summary: z.string().min(1),
+      entities: z.array(z.string().min(1)),
+      section: z.string().min(1),
       messages: z.array(z.number().int()).describe("Numbers of this window's new messages"),
     }),
   ),
@@ -23,7 +24,7 @@ export const LabelingAnswer = z.object({
     z.object({
       type: z.enum(CARD_TYPES),
       topic: Key,
-      summary: z.string().min(1).max(400),
+      summary: z.string().min(1),
       people: z.array(Key),
       messages: z.array(z.number().int()).min(1),
       due: z.string().nullable().describe("Task deadline as YYYY-MM-DD, if one was named"),

@@ -17,6 +17,9 @@ const schema = z
       .string()
       .regex(/^[\w.-]+\/[\w.:-]+$/)
       .optional(),
+    // Reasoning effort for LABELING_MODEL: the lowest the model accepts (label:compare prints it).
+    // Unset, the model's default applies, and a reasoning model may spend its output limit on it.
+    LABELING_REASONING: z.enum(["none", "minimal", "low", "medium", "high"]).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "production") return;

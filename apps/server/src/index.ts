@@ -23,11 +23,14 @@ if (token && dbUrl) {
   const botInfo = await new Api(token).getMe();
   const bot = createBot({ token, botInfo, db, now, log, background });
   stops.push(startPurge({ db, now, log, background }));
-  const { OPENROUTER_API_KEY: apiKey, LABELING_MODEL: model } = config;
+  const {
+    OPENROUTER_API_KEY: apiKey,
+    LABELING_MODEL: model,
+    LABELING_REASONING: reasoning,
+  } = config;
   if (apiKey && model) {
-    stops.push(
-      startLabeling({ db, model: labelingModel({ apiKey, model }), now, log, background }),
-    );
+    const llm = labelingModel({ apiKey, model, ...(reasoning && { reasoning }) });
+    stops.push(startLabeling({ db, model: llm, now, log, background }));
   } else {
     log("labeling.disabled", { reason: "OPENROUTER_API_KEY or LABELING_MODEL missing" });
   }

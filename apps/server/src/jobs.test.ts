@@ -78,6 +78,7 @@ describe("labeling timer", () => {
       async ask() {
         asked++;
         return {
+          kind: "answer",
           output: {
             topics: [
               {

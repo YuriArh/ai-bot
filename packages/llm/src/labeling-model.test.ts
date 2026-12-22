@@ -23,7 +23,7 @@ describe("the labeling model over OpenRouter", () => {
     const api = fakeOpenRouter(JSON.stringify(answer));
     const model = labelingModel({ apiKey: "k", model: "vendor/model-a", fetch: api.fetch });
     const r = await model.ask({ instructions: "i", prompt: "p" });
-    expect(r.output).toEqual(answer);
+    expect(r).toMatchObject({ kind: "answer", output: answer });
     expect(r.usage).toMatchObject({
       model: "vendor/model-a",
       inputTokens: 100,
@@ -36,8 +36,8 @@ describe("the labeling model over OpenRouter", () => {
       zdr: true,
       require_parameters: true,
     });
-    // Reasoning shares the output limit: unbounded, it used all of it and left no answer.
-    expect(body?.reasoning).toEqual({ effort: "low", exclude: true });
+    // Without a reasoning effort nothing is sent: the model's default applies.
+    expect(body).not.toHaveProperty("reasoning");
     expect(body?.response_format).toMatchObject({
       type: "json_schema",
       json_schema: { strict: true },
@@ -48,7 +48,7 @@ describe("the labeling model over OpenRouter", () => {
     const api = fakeOpenRouter('{"topics": "oops"}');
     const model = labelingModel({ apiKey: "k", model: "vendor/model-a", fetch: api.fetch });
     const r = await model.ask({ instructions: "i", prompt: "p" });
-    expect(r.output).toEqual({ topics: "oops" });
+    expect(r).toMatchObject({ kind: "answer", output: { topics: "oops" } });
     expect(r.usage).toMatchObject({ inputTokens: 100, costUsd: 0.0004 });
   });
 
@@ -56,7 +56,25 @@ describe("the labeling model over OpenRouter", () => {
     const api = fakeOpenRouter("", "length");
     const model = labelingModel({ apiKey: "k", model: "vendor/model-a", fetch: api.fetch });
     const r = await model.ask({ instructions: "i", prompt: "p" });
-    expect(r.output).toBeUndefined();
-    expect(r.usage).toMatchObject({ outputTokens: 20, costUsd: 0.0004 });
+    expect(r).toMatchObject({ kind: "cut", usage: { outputTokens: 20, costUsd: 0.0004 } });
+  });
+
+  it("calls an answer stopped at the limit mid-JSON cut, not a format error to ask about again", async () => {
+    const api = fakeOpenRouter('{"topics": [{"key": "new1", "ti', "length");
+    const model = labelingModel({ apiKey: "k", model: "vendor/model-a", fetch: api.fetch });
+    const r = await model.ask({ instructions: "i", prompt: "p" });
+    expect(r).toMatchObject({ kind: "cut", usage: { costUsd: 0.0004 } });
+  });
+
+  it("sends the reasoning effort it is given, without the reasoning text back", async () => {
+    const api = fakeOpenRouter(JSON.stringify(answer));
+    const model = labelingModel({
+      apiKey: "k",
+      model: "vendor/model-a",
+      reasoning: "none",
+      fetch: api.fetch,
+    });
+    await model.ask({ instructions: "i", prompt: "p" });
+    expect(api.bodies[0]?.reasoning).toEqual({ effort: "none", exclude: true });
   });
 });

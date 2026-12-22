@@ -1,6 +1,12 @@
 import type { MessageId } from "../ingest/ids.ts";
 import type { LabelingAnswer } from "./schema.ts";
-import { type CardType, TOPIC_ENTITIES, type Window, type WindowMessage } from "./window.ts";
+import {
+  type CardType,
+  TEXT_LIMITS,
+  TOPIC_ENTITIES,
+  type Window,
+  type WindowMessage,
+} from "./window.ts";
 
 // Turns the model's answer, written in the keys it was shown, into a plan of database writes,
 // and enforces the rules the model is only asked to follow (D49). A broken structure (a new message
@@ -93,10 +99,10 @@ export function checkAnswer(w: Window, answer: LabelingAnswer): CheckResult {
     topicIndex.set(t.key, topics.length);
     topics.push({
       existingId: open?.id ?? null,
-      title: t.title,
-      summary: t.summary,
-      entities: t.entities.slice(0, TOPIC_ENTITIES),
-      section: t.section,
+      title: t.title.slice(0, TEXT_LIMITS.title),
+      summary: t.summary.slice(0, TEXT_LIMITS.topicSummary),
+      entities: t.entities.slice(0, TOPIC_ENTITIES).map((e) => e.slice(0, TEXT_LIMITS.entity)),
+      section: t.section.slice(0, TEXT_LIMITS.section),
       messageIds: own.map((n) => idOf(keys.messageByNumber, n)),
     });
   }
@@ -130,7 +136,7 @@ export function checkAnswer(w: Window, answer: LabelingAnswer): CheckResult {
     cards.push({
       type: c.type,
       topic,
-      summary: c.summary,
+      summary: c.summary.slice(0, TEXT_LIMITS.cardSummary),
       people: c.people.flatMap((k) => {
         const id = keys.people.get(k);
         return id === undefined ? [] : [id];

@@ -53,6 +53,9 @@ const usage: ModelUsage = {
   costUsd: 0.001,
 };
 
+/** The model stopped at its output limit before a full answer. */
+const CUT = Symbol("cut");
+
 function fakes(
   outputs: unknown[],
   opts: { w?: Window | undefined; saved?: boolean; saveError?: Error } = {},
@@ -64,7 +67,8 @@ function fakes(
       calls.push(prompt);
       const output = outputs.shift();
       if (output instanceof Error) throw output;
-      return { output, usage };
+      if (output === CUT) return { kind: "cut", usage };
+      return { kind: "answer", output, usage };
     },
   };
   const store: LabelingStore = {
@@ -112,6 +116,17 @@ describe("labeling one window", () => {
       "usage",
       "usage",
       "fail 2026-12-21T10:10:00.000Z messages 1 are in no topic",
+    ]);
+  });
+
+  it("does not ask again when the answer was cut at the output limit: the same call would be cut again", async () => {
+    const f = fakes([CUT, good]);
+    const r = await labelNextWindow(f.store, f.model, () => now);
+    expect(r).toMatchObject({ kind: "failed", willRetry: true });
+    expect(f.calls).toHaveLength(1);
+    expect(f.log).toEqual([
+      "usage",
+      "fail 2026-12-21T10:10:00.000Z the answer was cut at the output limit",
     ]);
   });
 

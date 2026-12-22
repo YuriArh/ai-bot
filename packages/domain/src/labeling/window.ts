@@ -14,9 +14,19 @@ export const TOPIC_OPEN_MS = 7 * 24 * 60 * 60 * 1000;
 /** At most this many open topics, and this many cards per topic, go into the model's memory. */
 export const MEMORY_TOPICS = 15;
 export const MEMORY_CARDS_PER_TOPIC = 3;
-/** Entities kept per topic. Providers do not all enforce an array limit in the schema, so extra
- * entities are cut, not refused: refusing would throw away a paid answer for a detail. */
+/**
+ * Limits on what the model writes. Providers do not all enforce array or string limits of the
+ * schema (Anthropic accepts maxLength but does not enforce it), so the check cuts what is longer
+ * instead of refusing: refusing would throw away a paid answer for a detail.
+ */
 export const TOPIC_ENTITIES = 12;
+export const TEXT_LIMITS = {
+  title: 120,
+  topicSummary: 1200,
+  entity: 80,
+  section: 40,
+  cardSummary: 400,
+} as const;
 
 export type WindowMessage = {
   id: MessageId;

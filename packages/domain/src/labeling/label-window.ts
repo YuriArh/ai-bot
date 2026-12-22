@@ -14,14 +14,18 @@ export type ModelUsage = {
 };
 
 /**
- * The labeling model: one call, the instructions and the window in, an answer that should match
- * `LabelingAnswer` out. `@ai-chat/llm` implements it over OpenRouter; tests pass a fake.
+ * One model call's outcome: an answer that should match `LabelingAnswer`, or a call stopped at its
+ * output limit before a full answer (asking the same again would be cut again). Both are paid.
+ */
+export type ModelAnswer =
+  { kind: "answer"; output: unknown; usage: ModelUsage } | { kind: "cut"; usage: ModelUsage };
+
+/**
+ * The labeling model: one call, the instructions and the window in, its answer out.
+ * `@ai-chat/llm` implements it over OpenRouter; tests pass a fake.
  */
 export interface LabelingModel {
-  ask(input: {
-    instructions: string;
-    prompt: string;
-  }): Promise<{ output: unknown; usage: ModelUsage }>;
+  ask(input: { instructions: string; prompt: string }): Promise<ModelAnswer>;
 }
 
 /** Storage the labeling use case needs; the database adapter implements it. */
@@ -48,8 +52,8 @@ export type LabelingResult =
 
 /**
  * Labels one window: claim it, ask the model, check the answer, save. A rejected answer is asked
- * again once with the error, so the model can fix its format; a second rejection or a failed call
- * releases the window to be retried later (`retryAt`).
+ * again once with the error, so the model can fix its format; a second rejection, a cut answer or
+ * a failed call releases the window to be retried later (`retryAt`).
  */
 export async function labelNextWindow(
   store: LabelingStore,
@@ -68,10 +72,14 @@ export async function labelNextWindow(
         error === ""
           ? describeWindow(w)
           : `${describeWindow(w)}\n\nYour previous answer was rejected: ${error}. Answer again.`;
-      const { output, usage } = await model.ask({ instructions: LABELING_INSTRUCTIONS, prompt });
-      await store.recordUsage(w.groupId, usage, now());
-      lastModel = usage.model;
-      const parsed = LabelingAnswer.safeParse(output);
+      const answer = await model.ask({ instructions: LABELING_INSTRUCTIONS, prompt });
+      await store.recordUsage(w.groupId, answer.usage, now());
+      lastModel = answer.usage.model;
+      if (answer.kind === "cut") {
+        error = "the answer was cut at the output limit";
+        break;
+      }
+      const parsed = LabelingAnswer.safeParse(answer.output);
       checked = parsed.success
         ? checkAnswer(w, parsed.data)
         : { ok: false, error: parsed.error.message };

@@ -60,7 +60,11 @@ console.log(
     ` ~${est.inputTokens.toLocaleString("en")} input and up to ${est.outputTokens.toLocaleString("en")} output tokens per model`,
 );
 for (const m of est.perModel) {
-  console.log(`  ${m.model}: ${m.usd === null ? "not on OpenRouter" : `~$${m.usd.toFixed(3)}`}`);
+  const effort = prices.get(m.model)?.reasoning;
+  console.log(
+    `  ${m.model}: ${m.usd === null ? "not on OpenRouter" : `~$${m.usd.toFixed(3)}`}` +
+      (effort ? `, reasoning ${effort}` : ""),
+  );
 }
 const unknown = est.perModel.filter((m) => m.usd === null);
 if (unknown.length > 0)
@@ -87,7 +91,8 @@ try {
       if (r.kind === "joined") groupId = r.groupId;
     }
     if (!groupId) throw new Error("the export replay did not create a group");
-    const llm = labelingModel({ apiKey, model });
+    const reasoning = prices.get(model)?.reasoning;
+    const llm = labelingModel({ apiKey, model, ...(reasoning && { reasoning }) });
     const started = performance.now();
     for (;;) {
       const r = await labelNextWindow(lab.labeling, llm, () => new Date());
