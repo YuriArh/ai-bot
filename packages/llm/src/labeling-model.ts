@@ -1,5 +1,11 @@
 import { LabelingAnswer, type LabelingModel } from "@ai-chat/domain";
-import { generateText, type LanguageModelUsage, NoObjectGeneratedError, Output } from "ai";
+import {
+  generateText,
+  type LanguageModelUsage,
+  NoObjectGeneratedError,
+  NoOutputGeneratedError,
+  Output,
+} from "ai";
 import { openRouter } from "./openrouter.ts";
 
 /** Labeling stops a call after this long; the window is retried later (D49). */
@@ -16,6 +22,16 @@ export function labelingModel(opts: {
   const chat = openRouter(opts.apiKey, opts.fetch).chat(opts.model);
   return {
     async ask({ instructions, prompt }) {
+      // The call's usage and price come from its end, which the SDK reports before it reads the
+      // answer: a call that ends without a usable answer is paid for all the same.
+      let usage = usageOf(opts.model, undefined, undefined);
+      const onEnd = (end: {
+        response: { modelId: string };
+        usage: LanguageModelUsage;
+        providerMetadata: unknown;
+      }) => {
+        usage = usageOf(end.response.modelId, end.usage, end.providerMetadata);
+      };
       try {
         const result = await generateText({
           model: chat,
@@ -26,22 +42,27 @@ export function labelingModel(opts: {
           abortSignal: AbortSignal.timeout(LABELING_TIMEOUT_MS),
           // A failed call is retried by the labeling schedule, not here: each try costs money.
           maxRetries: 0,
+          onEnd,
         });
-        return {
-          output: result.output,
-          usage: usageOf(result.response.modelId, result.usage, result.providerMetadata),
-        };
+        return { output: outputOf(result), usage };
       } catch (error) {
         // An answer that does not match the schema is an expected outcome, and a paid one: the
         // labeling use case checks it and asks again with the error.
         if (!NoObjectGeneratedError.isInstance(error)) throw error;
-        return {
-          output: parseJson(error.text),
-          usage: usageOf(error.response?.modelId ?? opts.model, error.usage, undefined),
-        };
+        return { output: parseJson(error.text), usage };
       }
     },
   };
+}
+
+/** No answer at all (cut off before any text, e.g. spent on reasoning) is a rejected answer too. */
+function outputOf(result: { readonly output: unknown }): unknown {
+  try {
+    return result.output;
+  } catch (error) {
+    if (NoOutputGeneratedError.isInstance(error)) return undefined;
+    throw error;
+  }
 }
 
 function usageOf(model: string, u: LanguageModelUsage | undefined, meta: unknown) {

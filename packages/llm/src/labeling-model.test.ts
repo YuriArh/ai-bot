@@ -3,7 +3,7 @@ import { labelingModel } from "./labeling-model.ts";
 
 const answer = { topics: [], cards: [], updates: [] };
 
-function fakeOpenRouter(content: string) {
+function fakeOpenRouter(content: string, finish = "stop") {
   const bodies: Record<string, unknown>[] = [];
   const fetch: typeof globalThis.fetch = async (_url, init) => {
     bodies.push(JSON.parse(String(init?.body)));
@@ -11,7 +11,7 @@ function fakeOpenRouter(content: string) {
       id: "gen-1",
       model: "vendor/model-a",
       created: 0,
-      choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content } }],
+      choices: [{ index: 0, finish_reason: finish, message: { role: "assistant", content } }],
       usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120, cost: 0.0004 },
     });
   };
@@ -47,6 +47,14 @@ describe("the labeling model over OpenRouter", () => {
     const model = labelingModel({ apiKey: "k", model: "vendor/model-a", fetch: api.fetch });
     const r = await model.ask({ instructions: "i", prompt: "p" });
     expect(r.output).toEqual({ topics: "oops" });
-    expect(r.usage.inputTokens).toBe(100);
+    expect(r.usage).toMatchObject({ inputTokens: 100, costUsd: 0.0004 });
+  });
+
+  it("keeps the price of a call cut off before any answer (a model that spent its tokens thinking)", async () => {
+    const api = fakeOpenRouter("", "length");
+    const model = labelingModel({ apiKey: "k", model: "vendor/model-a", fetch: api.fetch });
+    const r = await model.ask({ instructions: "i", prompt: "p" });
+    expect(r.output).toBeUndefined();
+    expect(r.usage).toMatchObject({ outputTokens: 20, costUsd: 0.0004 });
   });
 });
