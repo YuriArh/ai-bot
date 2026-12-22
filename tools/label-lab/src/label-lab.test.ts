@@ -130,8 +130,10 @@ describe("a Telegram Desktop export", () => {
         {
           model: "a/cheap",
           seconds: 3,
+          rerun: true,
           report: {
             windows: { done: 1, failed: 0, errors: [] },
+            seconds: 3,
             usage: { calls: 1, inputTokens: 10, outputTokens: 5, cachedTokens: 0, costUsd: 0.0001 },
             topics: [
               {

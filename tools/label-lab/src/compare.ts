@@ -90,21 +90,25 @@ if (!values.go) {
 const apiKey = loadConfig().OPENROUTER_API_KEY;
 if (!apiKey) throw new Error("OPENROUTER_API_KEY is not set");
 const lab = await openLabDb();
+// Each model labels its own copy of the chat, under a chat id fixed by the model's place in the
+// list, so a later run finds and replaces only the models it runs; the others' results stay.
+const known = [...new Set([...CANDIDATES.map((c) => c.model), ...models])];
+const chatIdOf = (model: string) =>
+  botApiChatId(e) - (known.indexOf(model) + 1) * 1_000_000_000_000;
 const runs: ModelRun[] = [];
 try {
-  for (const [i, model] of models.entries()) {
+  for (const model of models) {
+    const previous = await lab.groupOfChat(chatIdOf(model));
+    if (previous) await lab.dropGroup(previous);
     const addedAt = new Date();
-    // Each model labels its own copy of the chat.
-    const chatId = botApiChatId(e) - (i + 1) * 1_000_000_000_000;
     let groupId: Parameters<typeof lab.report>[0] | undefined;
-    for (const u of toUpdates(e, messages, addedAt, chatId)) {
+    for (const u of toUpdates(e, messages, addedAt, chatIdOf(model))) {
       const r = await ingestUpdate(lab.system, u, addedAt);
       if (r.kind === "joined") groupId = r.groupId;
     }
     if (!groupId) throw new Error("the export replay did not create a group");
     const reasoning = effortOf(model);
     const llm = labelingModel({ apiKey, model, ...(reasoning && { reasoning }) });
-    const started = performance.now();
     for (;;) {
       const r = await labelNextWindow(lab.labeling, llm, () => new Date());
       if (r.kind === "idle") break;
@@ -112,10 +116,14 @@ try {
         `  ${model}: ${r.kind}${r.kind === "failed" ? ` (${r.error.slice(0, 200)})` : ""}`,
       );
     }
-    const seconds = (performance.now() - started) / 1000;
     // A removed group is not labeled again, so a later model never retries this one's windows.
     await lab.system.markRemoved(groupId, new Date());
-    runs.push({ model, seconds, report: await lab.report(groupId) });
+  }
+  for (const model of known) {
+    const groupId = await lab.groupOfChat(chatIdOf(model));
+    if (!groupId) continue;
+    const report = await lab.report(groupId);
+    runs.push({ model, seconds: report.seconds, report, rerun: models.includes(model) });
   }
 } finally {
   await lab.close();

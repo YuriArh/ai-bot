@@ -47,6 +47,25 @@ export async function recreateLocalDatabase(url: string): Promise<void> {
   await runMigrations(url);
 }
 
+/** Creates a local database if it is missing and brings it to the latest migration; keeps data. */
+export async function ensureLocalDatabase(url: string): Promise<void> {
+  const name = new URL(url).pathname.slice(1);
+  const admin = postgres(url.replace(/\/[^/?]+(\?|$)/, "/postgres$1"), {
+    max: 1,
+    onnotice: () => {},
+  });
+  try {
+    const [found] = await admin`select 1 from pg_database where datname = ${name}`;
+    // Fixed identifier, not a value: sql.unsafe is allowed here (db/AGENTS.md).
+    if (!found) await admin.unsafe(`create database "${name}"`);
+  } catch (cause) {
+    throw new Error("Cannot reach the local Postgres: run `pnpm db:start`", { cause });
+  } finally {
+    await admin.end();
+  }
+  await runMigrations(url);
+}
+
 /** A connection to the test database plus a way to empty it between tests. */
 export function openTestDb(
   name = "ai_chat_test",

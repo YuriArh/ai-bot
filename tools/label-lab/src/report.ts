@@ -7,6 +7,8 @@ export type ModelRun = {
   model: string;
   seconds: number;
   report: LabReport;
+  /** Labeled in this run; false: kept from an earlier run. */
+  rerun: boolean;
 };
 
 export type CompareInput = {
@@ -80,7 +82,7 @@ function summaryRow(run: ModelRun): string {
   const byType = Object.keys(CARD_LABELS)
     .map((type) => r.cards.filter((c) => c.type === type).length)
     .join(" / ");
-  return `<tr><td>${esc(run.model)}</td><td>${r.windows.done} / ${r.windows.failed}</td><td>${r.topics.length}</td><td>${new Set(r.topics.map((t) => t.section)).size}</td><td>${r.cards.length} <small>(${byType})</small></td><td>${usd(r.usage.costUsd)}</td><td>${r.usage.inputTokens.toLocaleString("ru")} / ${r.usage.outputTokens.toLocaleString("ru")} / ${r.usage.cachedTokens.toLocaleString("ru")}</td><td>${Math.round(run.seconds)} с</td></tr>`;
+  return `<tr><td>${esc(run.model)}</td><td>${r.windows.done} / ${r.windows.failed}</td><td>${r.topics.length}</td><td>${new Set(r.topics.map((t) => t.section)).size}</td><td>${r.cards.length} <small>(${byType})</small></td><td>${usd(r.usage.costUsd)}</td><td>${r.usage.inputTokens.toLocaleString("ru")} / ${r.usage.outputTokens.toLocaleString("ru")} / ${r.usage.cachedTokens.toLocaleString("ru")}</td><td>${Math.round(run.seconds)} с${run.rerun ? "" : " <small>(прошлый прогон)</small>"}</td></tr>`;
 }
 
 export function renderCompare(input: CompareInput): string {
