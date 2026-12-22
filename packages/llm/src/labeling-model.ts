@@ -19,7 +19,13 @@ export function labelingModel(opts: {
   /** Tests replace the network. */
   fetch?: typeof globalThis.fetch;
 }): LabelingModel {
-  const chat = openRouter(opts.apiKey, opts.fetch).chat(opts.model);
+  // Reasoning tokens come out of the same output limit as the answer. Unbounded, DeepSeek and GLM
+  // spent all of it thinking and returned nothing (first comparison run); "low" is about a fifth
+  // of the limit. Every endpoint of the candidate models accepts the parameter, so
+  // require_parameters still finds providers. The reasoning text itself is not needed back.
+  const chat = openRouter(opts.apiKey, opts.fetch).chat(opts.model, {
+    reasoning: { effort: "low", exclude: true },
+  });
   return {
     async ask({ instructions, prompt }) {
       // The call's usage and price come from its end, which the SDK reports before it reads the

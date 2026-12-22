@@ -1,4 +1,6 @@
-import { createOpenRouter } from "@openrouter/ai-sdk-provider";
+import { createOpenRouter, type OpenRouterProviderOptions } from "@openrouter/ai-sdk-provider";
+
+type Reasoning = NonNullable<OpenRouterProviderOptions["reasoning"]>;
 
 /**
  * The only way this codebase reaches a model provider. Every request is routed only to providers
@@ -12,6 +14,7 @@ export function openRouter(apiKey: string, fetch?: typeof globalThis.fetch) {
     usage: { include: true },
   };
   return {
-    chat: (model: string) => provider.chat(model, routing),
+    chat: (model: string, settings: { reasoning?: Reasoning } = {}) =>
+      provider.chat(model, { ...routing, ...settings }),
   };
 }

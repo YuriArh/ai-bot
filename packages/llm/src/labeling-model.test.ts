@@ -36,6 +36,8 @@ describe("the labeling model over OpenRouter", () => {
       zdr: true,
       require_parameters: true,
     });
+    // Reasoning shares the output limit: unbounded, it used all of it and left no answer.
+    expect(body?.reasoning).toEqual({ effort: "low", exclude: true });
     expect(body?.response_format).toMatchObject({
       type: "json_schema",
       json_schema: { strict: true },
