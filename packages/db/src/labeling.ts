@@ -95,6 +95,8 @@ export function labelingStore(db: Db): LabelingStore {
             return acc && at && acc > at ? acc : (at ?? acc);
           }, null);
           const fields = {
+            embedding: null,
+            embeddingModel: null,
             sectionId: sectionIds.get(t.section) as number,
             title: t.title,
             summary: t.summary,
@@ -118,6 +120,14 @@ export function labelingStore(db: Db): LabelingStore {
               .where(and(eq(topics.id, t.existingId), eq(topics.groupId, w.groupId)))
               .returning({ id: topics.id });
             id = row?.id;
+            // The topic's text changed: its vector, and its cards' (which carry its title), are
+            // computed again by the embedding job.
+            if (id !== undefined) {
+              await tx
+                .update(cards)
+                .set({ embedding: null, embeddingModel: null })
+                .where(and(eq(cards.topicId, id), eq(cards.groupId, w.groupId)));
+            }
           }
           if (id === undefined) {
             const [row] = await tx
@@ -488,7 +498,7 @@ async function upsertSections(tx: Tx, groupId: GroupId, names: string[]) {
   return new Map(rows.map((r) => [r.name, r.id]));
 }
 
-async function addUsage(
+export async function addUsage(
   db: Db | Tx,
   groupId: GroupId,
   now: Date,

@@ -1,5 +1,13 @@
 // The domain: types, rules and use cases, pure (no database, Hono, grammY or AI SDK), one folder
 // per context: ingestion, labeling, and answering next.
+export {
+  RRF_K,
+  SEARCH_TOP,
+  type SearchHit,
+  type SearchQuery,
+  type SearchStore,
+  type SearchTarget,
+} from "./answering/search.ts";
 export { GroupId, MessageId, TgChatId, TgMessageId, TgUserId } from "./ingest/ids.ts";
 export {
   type GroupStore,
@@ -11,6 +19,16 @@ export {
 export { expiryCutoff } from "./ingest/lifecycle.ts";
 export type { GroupChat, IncomingMessage, Person } from "./ingest/normalize.ts";
 export type { LabelingPlan, PlannedCard, PlannedTopic } from "./labeling/check.ts";
+export {
+  EMBED_BATCH,
+  EMBEDDING_DIMENSIONS,
+  type Embedder,
+  type EmbeddingStore,
+  type EmbedResult,
+  embeddingText,
+  embedPending,
+  type ToEmbed,
+} from "./labeling/embed.ts";
 export {
   type LabelingModel,
   type LabelingResult,

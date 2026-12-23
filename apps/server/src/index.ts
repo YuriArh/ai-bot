@@ -2,7 +2,7 @@
 // Updates come by webhook in production and by long polling in development (D41).
 import { createDb } from "@ai-chat/db";
 import { loadConfig } from "@ai-chat/env";
-import { labelingModel } from "@ai-chat/llm";
+import { embedder, labelingModel } from "@ai-chat/llm";
 import { serve } from "@hono/node-server";
 import { Api } from "grammy";
 import { type AppDeps, createApp } from "./app.ts";
@@ -30,7 +30,9 @@ if (token && dbUrl) {
   } = config;
   if (apiKey && model) {
     const llm = labelingModel({ apiKey, model, ...(reasoning && { reasoning }) });
-    stops.push(startLabeling({ db, model: llm, now, log, background }));
+    stops.push(
+      startLabeling({ db, model: llm, embedder: embedder({ apiKey }), now, log, background }),
+    );
   } else {
     log("labeling.disabled", { reason: "OPENROUTER_API_KEY or LABELING_MODEL missing" });
   }

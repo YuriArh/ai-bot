@@ -13,11 +13,17 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  vector,
 } from "drizzle-orm/pg-core";
 
 // Telegram ids are bigint read as JS numbers: Telegram guarantees they fit in 52 bits.
 const tgId = (name: string) => bigint(name, { mode: "number" });
 const at = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
+
+// A vector is computed after the row is written, so both are null until then; the model is kept
+// with every vector so that vectors of two models are never compared (D31).
+const embedding = () => vector("embedding", { dimensions: 1024 });
+const embeddingModel = () => text("embedding_model");
 const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
 
 export const groups = pgTable(
@@ -164,8 +170,11 @@ export const topics = pgTable(
     promptVersion: text("prompt_version").notNull(),
     // Written with the row: a generated column cannot join the array (array_to_string is stable).
     tsv: tsvector("tsv").notNull(),
+    embedding: embedding(),
+    embeddingModel: embeddingModel(),
   },
   (t) => [
+    check("topics_embedding_check", sql`(${t.embedding} is null) = (${t.embeddingModel} is null)`),
     index("topics_group_last_message_idx").on(t.groupId, t.lastMessageAt),
     index("topics_tsv_idx").using("gin", t.tsv),
   ],
@@ -229,8 +238,11 @@ export const cards = pgTable(
     promptVersion: text("prompt_version").notNull(),
     createdAt: at("created_at").notNull(),
     tsv: tsvector("tsv").notNull().generatedAlwaysAs(sql`to_tsvector('russian', summary)`),
+    embedding: embedding(),
+    embeddingModel: embeddingModel(),
   },
   (t) => [
+    check("cards_embedding_check", sql`(${t.embedding} is null) = (${t.embeddingModel} is null)`),
     check(
       "cards_type_check",
       sql`${t.type} in ('decision', 'task', 'dispute', 'fact', 'open_question')`,

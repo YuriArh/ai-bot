@@ -6,7 +6,7 @@ import {
   NoOutputGeneratedError,
   Output,
 } from "ai";
-import { openRouter } from "./openrouter.ts";
+import { costOf, openRouter } from "./openrouter.ts";
 
 /** Labeling stops a call after this long; the window is retried later (D49). */
 export const LABELING_TIMEOUT_MS = 60_000;
@@ -103,11 +103,4 @@ function parseJson(text: string | undefined): unknown {
   } catch {
     return text;
   }
-}
-
-/** OpenRouter reports the call's price in its provider metadata when usage accounting is on. */
-function costOf(meta: unknown): number | null {
-  const cost = (meta as { openrouter?: { usage?: { cost?: unknown } } } | undefined)?.openrouter
-    ?.usage?.cost;
-  return typeof cost === "number" ? cost : null;
 }

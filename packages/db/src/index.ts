@@ -1,19 +1,23 @@
 import type {
+  EmbeddingStore,
   GroupChat,
   GroupStore,
   IncomingMessage,
   IngestStore,
   LabelingStore,
   Person,
+  SearchStore,
   StoredGroup,
 } from "@ai-chat/domain";
 import { GroupId, type TgChatId } from "@ai-chat/domain";
 import { and, eq, isNull, lte, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { embeddingStore } from "./embedding.ts";
 import { labelingStore } from "./labeling.ts";
 import * as schema from "./schema.ts";
 import { groups, members, messages } from "./schema.ts";
+import { searchStore } from "./search.ts";
 
 type Db = PostgresJsDatabase<typeof schema>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -28,10 +32,12 @@ export interface SystemStore extends IngestStore {
 
 export type Database = {
   /** The only way to reach one group's records. */
-  forGroup(groupId: GroupId): GroupStore;
+  forGroup(groupId: GroupId): GroupStore & SearchStore;
   system: SystemStore;
   /** The labeling job: claims windows across groups, then works inside the claimed group. */
   labeling: LabelingStore;
+  /** Vectors of topics and cards: picks the next group with rows to embed, then works inside it. */
+  embedding: EmbeddingStore;
   close(): Promise<void>;
 };
 
@@ -39,11 +45,15 @@ export type Database = {
 export function createDb(databaseUrl: string): Database {
   const client = postgres(databaseUrl, { max: 10, onnotice: () => {} });
   const db = drizzle({ client, schema });
-  const forGroup = (groupId: GroupId) => groupStore(db, groupId);
+  const forGroup = (groupId: GroupId) => ({
+    ...groupStore(db, groupId),
+    ...searchStore(db, groupId),
+  });
   return {
     forGroup,
     system: systemStore(db, forGroup),
     labeling: labelingStore(db),
+    embedding: embeddingStore(db),
     close: () => client.end(),
   };
 }

@@ -1,5 +1,11 @@
 import type { Database } from "@ai-chat/db";
-import { expiryCutoff, type LabelingModel, labelNextWindow } from "@ai-chat/domain";
+import {
+  type Embedder,
+  embedPending,
+  expiryCutoff,
+  type LabelingModel,
+  labelNextWindow,
+} from "@ai-chat/domain";
 import type { Background } from "./bot/bot.ts";
 import type { Log } from "./log.ts";
 
@@ -27,18 +33,24 @@ export const LABEL_EVERY_MS = 60 * 1000;
 /** Windows labeled per tick at most, so one busy group cannot hold the timer for long. */
 export const WINDOWS_PER_TICK = 20;
 
+/** Embedding calls per tick at most, after the windows. */
+export const EMBED_BATCHES_PER_TICK = 20;
+
 /**
- * Every minute: labels the windows that are due, one after another, until none is left. A tick
- * that finds the previous one still running does nothing. Returns a stop.
+ * Every minute: labels the windows that are due, one after another, until none is left; then
+ * computes the vectors of the topics and cards that lack one (D50). A failed embedding call is
+ * logged and asked again on the next tick. A tick that finds the previous one still running does
+ * nothing. Returns a stop.
  */
 export function startLabeling(deps: {
   db: Database;
   model: LabelingModel;
+  embedder: Embedder;
   now: () => Date;
   log: Log;
   background: Background;
 }): () => void {
-  const { db, model, now, log, background } = deps;
+  const { db, model, embedder, now, log, background } = deps;
   let busy = false;
   const tick = () => {
     if (busy) return;
@@ -47,8 +59,13 @@ export function startLabeling(deps: {
       try {
         for (let i = 0; i < WINDOWS_PER_TICK; i++) {
           const r = await labelNextWindow(db.labeling, model, now);
-          if (r.kind === "idle") return;
+          if (r.kind === "idle") break;
           log(`labeling.${r.kind}`, r);
+        }
+        for (let i = 0; i < EMBED_BATCHES_PER_TICK; i++) {
+          const r = await embedPending(db.embedding, embedder, now);
+          if (r.kind === "idle") break;
+          log("embedding.saved", r);
         }
       } finally {
         busy = false;

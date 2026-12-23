@@ -1,6 +1,6 @@
 // Test 1: forGroup(A) never reads or changes group B.
 
-import type { GroupStore, IncomingMessage, Person } from "@ai-chat/domain";
+import type { GroupStore, IncomingMessage, Person, SearchStore } from "@ai-chat/domain";
 import { type GroupId, TgChatId, TgMessageId, TgUserId } from "@ai-chat/domain";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { openTestDb } from "./testing.ts";
@@ -52,10 +52,19 @@ async function snapshot(groupId: GroupId) {
 
 // One call per method of GroupStore, made on group A with the same chat and message ids that
 // group B has. A new method without a case here fails the coverage check below.
-const calls: Record<keyof GroupStore, (a: GroupStore) => Promise<unknown>> = {
+const calls: Record<
+  keyof (GroupStore & SearchStore),
+  (a: GroupStore & SearchStore) => Promise<unknown>
+> = {
   rename: (a) => a.rename("Новое имя"),
   upsertMember: (a) => a.upsertMember({ ...ann, firstName: "Чужая" }, new Date("2027-01-01")),
   saveMessage: (a) => a.saveMessage(msg(-2, 1, "чужое сообщение")),
+  // Reads only; that it finds nothing of group B is checked in search.db.test.ts.
+  search: async (a) => {
+    for (const target of ["topics", "cards", "messages"] as const) {
+      await a.search({ target, text: "сообщение группы B", vector: null });
+    }
+  },
   applyEdit: async (a) => {
     const edit = { ...msg(-2, 1, "чужая правка"), editedAt: new Date("2027-01-01") };
     await a.applyEdit(edit, { insertIfMissing: false });

@@ -50,6 +50,13 @@
       "when": 1797868745895,
       "tag": "0006_chunks_stale",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798015255321,
+      "tag": "0007_equal_squirrel_girl",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,10 @@
 import { openTestDb } from "@ai-chat/db/testing";
-import { ingestUpdate, type LabelingModel } from "@ai-chat/domain";
+import {
+  EMBEDDING_DIMENSIONS,
+  type Embedder,
+  ingestUpdate,
+  type LabelingModel,
+} from "@ai-chat/domain";
 import { botMembership, textMessage } from "@ai-chat/domain/testing";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Background } from "./bot/bot.ts";
@@ -58,7 +63,7 @@ describe("hourly purge", () => {
 });
 
 describe("labeling timer", () => {
-  it("labels a group once its conversation is quiet, and not before", async () => {
+  it("labels a group once its conversation is quiet, and not before, then embeds the topic", async () => {
     const t0 = new Date("2026-12-01T10:00:00Z");
     const chat = { id: -4002 };
     const ann = { id: 11, first_name: "Аня" };
@@ -97,12 +102,29 @@ describe("labeling timer", () => {
         };
       },
     };
+    const embedded: string[][] = [];
+    const embedder: Embedder = {
+      model: "fake-embedder",
+      async embed(texts) {
+        embedded.push(texts);
+        return {
+          vectors: texts.map(() => new Array<number>(EMBEDDING_DIMENSIONS).fill(0.5)),
+          usage: {
+            model: "fake-embedder",
+            inputTokens: 1,
+            outputTokens: 0,
+            cachedTokens: 0,
+            costUsd: 0,
+          },
+        };
+      },
+    };
     let clock = new Date(t0.getTime() + 5 * 60_000);
     const logs: ReturnType<typeof formatLog>[] = [];
     const log: Log = (event, fields) => logs.push(formatLog(event, fields));
     const background = new Background(log);
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    const stop = startLabeling({ db, model, now: () => clock, log, background });
+    const stop = startLabeling({ db, model, embedder, now: () => clock, log, background });
     await background.drain();
     expect(asked).toBe(0);
 
@@ -113,6 +135,13 @@ describe("labeling timer", () => {
     expect(asked).toBe(1);
     const [topics] = await db.sql`select count(*)::int as n from topics`;
     expect(topics?.n).toBe(1);
-    expect(logs).toMatchObject([{ event: "labeling.labeled", topics: 1, cards: 0 }]);
+    expect(embedded).toEqual([["Поставка\nрешили\n"]]);
+    const [vectors] = await db.sql`select count(*)::int as n from topics
+      where embedding_model = 'fake-embedder'`;
+    expect(vectors?.n).toBe(1);
+    expect(logs).toMatchObject([
+      { event: "labeling.labeled", topics: 1, cards: 0 },
+      { event: "embedding.saved", asked: 1, saved: 1 },
+    ]);
   });
 });

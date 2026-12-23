@@ -7,6 +7,7 @@ Applies to migrations here (`migrations/`) and to every SQL query in the codebas
 - The schema is `packages/db/src/schema.ts`. Change it, then `pnpm db:generate` writes the SQL migration into `packages/db/migrations` (with `meta/`); commit both. Apply with `pnpm db:migrate`. Local DB: `pnpm db:start` (container from `compose.yaml`).
 - Forward only: no rollback. A mistake is fixed by a new migration. Never edit or regenerate a migration that has been committed.
 - drizzle-kit asks about renames interactively, and agents cannot answer: write renames by hand with `pnpm db:generate --custom --name=<name>`, as for extensions (`create extension`).
+- The one edit allowed in a generated migration before it is committed: `NOT VALID` on a `CHECK` added together with new, empty columns (squawk's `constraint-missing-not-valid`), with a comment saying why. Every existing row passes, new and updated rows are checked all the same; the constraint just stays `convalidated = false`. Example: `0007`.
 - The migrator (`packages/db/src/migrate.ts`) runs all new files in one transaction with `lock_timeout` 5 s and `statement_timeout` 60 s on its connection; files carry no timeouts. squawk (`.squawk.toml`) lints migrations in the pre-commit hook; run `pnpm exec squawk packages/db/migrations/<file>.sql` yourself first.
 - snake_case names, plural table names, `bigint` identity keys, `timestamptz` only.
 
@@ -17,7 +18,7 @@ Applies to migrations here (`migrations/`) and to every SQL query in the codebas
 - Times are `timestamptz`; the clock is passed in from code so tests can fake it.
 - Every group-owned table has `group_id` with an index that starts with it.
 - Full-text: a generated `tsvector` column with `to_tsvector('russian', ...)` and a GIN index. `topics.tsv` is written with the row instead: it joins the `entities` array, and `array_to_string` is not immutable.
-- Vectors: `vector(1024)` (bge-m3) plus `embedding_model text not null`. Search filters by `group_id` and `embedding_model`, exact distance, no HNSW in v1 (ADR-0004, Р3).
+- Vectors: `vector(1024)` (bge-m3) plus `embedding_model text`, both null until the embedding job (`src/embedding.ts`) fills them, and paired by a check. A change of a topic clears its vector and its cards' (a card's vector carries its topic's title); the job saves a vector only if the row's `xmin` is unchanged since it read the text. Search (`src/search.ts`) filters by `group_id` and `embedding_model`, exact distance, no HNSW in v1 (ADR-0004, Р3).
 
 ## Queries (Drizzle + postgres.js)
 
