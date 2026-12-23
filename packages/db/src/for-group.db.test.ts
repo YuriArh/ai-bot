@@ -67,6 +67,7 @@ const calls: Record<
     await a.messages({ around: 1, before: 5, after: 5 });
   },
   members: (a) => a.members(),
+  title: (a) => a.title(),
   timeline: (a) => a.timeline({ limit: 10 }),
   sources: (a) => a.sources([1, 2, 3]),
   search: async (a) => {

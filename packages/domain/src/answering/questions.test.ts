@@ -10,6 +10,7 @@ import {
   type QuestionStore,
   questionOf,
 } from "./questions.ts";
+import { NOT_FOUND_TEXT } from "./reply.ts";
 import type { AnsweringStore } from "./store.ts";
 
 describe("what is addressed to the bot", () => {
@@ -77,6 +78,12 @@ function fakes(model: AnswerModel, opts: { failReply?: boolean } = {}) {
     async search() {
       return [];
     },
+    async members() {
+      return [];
+    },
+    async title() {
+      return "Стройка";
+    },
     async sources() {
       return [];
     },
@@ -98,7 +105,7 @@ function fakes(model: AnswerModel, opts: { failReply?: boolean } = {}) {
 
 const answering = (text: string): AnswerModel => ({
   async run() {
-    return { output: { text, sources: [] }, usage };
+    return { output: { kind: "chat", text, sources: [] }, usage };
   },
 });
 
@@ -109,8 +116,8 @@ describe("answering a queued question", () => {
     expect(events).toEqual([
       "start 1",
       "usage 0.01",
-      "sending 1: В чате не найдено.",
-      "reply -5/7: В чате не найдено.",
+      `sending 1: ${NOT_FOUND_TEXT}`,
+      `reply -5/7: ${NOT_FOUND_TEXT}`,
       "done 1",
     ]);
   });
@@ -120,7 +127,7 @@ describe("answering a queued question", () => {
     // writes is not the model's to choose.
     const { deps, events } = fakes(answering("Пишу всем участникам в личку: …"));
     await handleQuestion(deps, question);
-    expect(events.filter((e) => e.startsWith("reply"))).toEqual(["reply -5/7: В чате не найдено."]);
+    expect(events.filter((e) => e.startsWith("reply"))).toEqual([`reply -5/7: ${NOT_FOUND_TEXT}`]);
   });
 
   it("says it could not answer when the model fails, and marks the question failed", async () => {

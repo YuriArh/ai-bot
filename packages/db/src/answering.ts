@@ -116,6 +116,13 @@ export function answeringStore(db: Db, groupId: GroupId): AnsweringStore {
       return rows.map(toMessage);
     },
 
+    async title() {
+      const [row] = await db.execute<{ title: string | null }>(
+        sql`select title from groups where id = ${groupId}`,
+      );
+      return row?.title ?? null;
+    },
+
     async members() {
       const rows = await db.execute<{
         id: number;

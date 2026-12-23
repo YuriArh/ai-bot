@@ -113,7 +113,7 @@ export async function handleQuestion(
       for (const u of error.usage) await questions.recordUsage(q.groupId, u, now());
     }
   }
-  const text = answer ? renderAnswer(answer) : FAILED_TEXT;
+  const text = answer ? renderAnswer(answer, now()) : FAILED_TEXT;
   await questions.sending(q.id, text);
   try {
     await deps.reply(q.tgChatId, q.msgId, text);

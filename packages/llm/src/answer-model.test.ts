@@ -37,7 +37,7 @@ function fakeOpenRouter(replies: Reply[]) {
   return { fetch, bodies };
 }
 
-const answer = { text: "Берём у Сидорова.", sources: [2] };
+const answer = { kind: "chat", text: "Берём у Сидорова.", sources: [2] };
 
 describe("the answer model over OpenRouter", () => {
   it("runs the tools the model calls, then returns its answer and the usage of every step", async () => {

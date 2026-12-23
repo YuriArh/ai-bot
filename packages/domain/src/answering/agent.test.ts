@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { GroupId } from "../ingest/ids.ts";
 import type { Embedder } from "../labeling/embed.ts";
 import { type AgentTool, type AnswerModel, answerQuestion, MAX_TOOL_CALLS } from "./agent.ts";
-import { messageLink, NOT_FOUND_TEXT, renderAnswer, TELEGRAM_TEXT } from "./reply.ts";
+import {
+  KNOWLEDGE_NOTE,
+  messageLink,
+  NOT_FOUND_TEXT,
+  renderAnswer,
+  TELEGRAM_TEXT,
+} from "./reply.ts";
 import type { AnsweringStore, MessageRow, SourceRow } from "./store.ts";
 import { type SqlRunner, TOOL_CHARS } from "./tools.ts";
 
@@ -50,6 +56,9 @@ function fakeStore(reads: string[] = []): AnsweringStore {
     async timeline() {
       return [];
     },
+    async title() {
+      return "Стройка";
+    },
     async sources(ids) {
       return ids
         .filter((id) => texts[id] !== undefined)
@@ -96,6 +105,7 @@ describe("answering a question", () => {
     const model = scripted(
       [{ tool: "hybrid_search", input: { query: "Сидоров", where: "messages" } }],
       {
+        kind: "chat",
         text: "Решили брать у Сидорова.",
         sources: [2],
       },
@@ -108,18 +118,20 @@ describe("answering a question", () => {
   });
 
   it("drops a source no tool returned, and answers not found without one (test 15)", async () => {
-    const r = await ask(scripted([], { text: "Решили брать у Сидорова.", sources: [3, 999] }));
+    const r = await ask(
+      scripted([], { kind: "chat", text: "Решили брать у Сидорова.", sources: [3, 999] }),
+    );
     expect(r.kind).toBe("not-found");
-    expect(renderAnswer(r)).toBe(NOT_FOUND_TEXT);
+    expect(renderAnswer(r, sentAt)).toBe(NOT_FOUND_TEXT);
   });
 
   it("logs no search place for a source another tool showed", async () => {
-    const r = await ask(scripted([], { text: "Привет был.", sources: [1] }));
+    const r = await ask(scripted([], { kind: "chat", text: "Привет был.", sources: [1] }));
     expect(r.trace).toEqual({ toolCalls: 0, searches: 0, ranks: [null] });
   });
 
   it("cites the latest messages it was given", async () => {
-    const r = await ask(scripted([], { text: "Аня поздоровалась.", sources: [1] }));
+    const r = await ask(scripted([], { kind: "chat", text: "Аня поздоровалась.", sources: [1] }));
     expect(r.kind === "answer" && r.sources.map((s) => s.id)).toEqual([1]);
   });
 
@@ -139,7 +151,7 @@ describe("answering a question", () => {
     const model = (sources: number[]): AnswerModel => ({
       async run(input) {
         prompt = input.prompt;
-        return { output: { text: "Ответ.", sources }, usage };
+        return { output: { kind: "chat", text: "Ответ.", sources }, usage };
       },
     });
     const newest = await ask(model([50]), store);
@@ -151,10 +163,45 @@ describe("answering a question", () => {
     expect((await ask(model([1]), store)).kind).toBe("not-found");
   });
 
+  it("talks back without sources when there is no claim about the chat (D58)", async () => {
+    const r = await ask(scripted([], { kind: "talk", text: "Привет, Аня! 👋", sources: [3] }));
+    expect(r).toMatchObject({ kind: "talk", text: "Привет, Аня! 👋" });
+    expect(renderAnswer(r, sentAt)).toBe("Привет, Аня! 👋");
+  });
+
+  it("holds a long talk to the rules of an answer about the chat (D58)", async () => {
+    const long = `Вы решили брать у Сидорова, ${"и ещё много подробностей ".repeat(15)}`;
+    expect((await ask(scripted([], { kind: "talk", text: long, sources: [] }))).kind).toBe(
+      "not-found",
+    );
+    const backed = await ask(scripted([], { kind: "talk", text: long, sources: [1] }));
+    expect(backed.kind).toBe("answer");
+  });
+
+  it("marks an answer from general knowledge as not from the chat (D58)", async () => {
+    const r = await ask(
+      scripted([], { kind: "knowledge", text: "До Казани около 800 км.", sources: [2] }),
+    );
+    expect(r).toMatchObject({ kind: "knowledge" });
+    expect(renderAnswer(r, sentAt)).toBe(`До Казани около 800 км.\n\n${KNOWLEDGE_NOTE}`);
+  });
+
+  it("tells the model the asker's name and the chat's title (D58)", async () => {
+    let prompt = "";
+    await ask({
+      async run(input) {
+        prompt = input.prompt;
+        return { output: { kind: "talk", text: "Привет!", sources: [] }, usage };
+      },
+    });
+    expect(prompt).toContain('Chat: "Стройка". The asker: "Аня" (id 11).');
+  });
+
   it("accepts an answer that rests only on a count from sql", async () => {
     const model = scripted(
       [{ tool: "sql", input: { query: "select count(*) from analytics.cards" } }],
       {
+        kind: "chat",
         text: "Три задачи.",
         sources: [],
       },
@@ -173,7 +220,7 @@ describe("answering a question", () => {
       tool: "cards_query",
       input: {},
     }));
-    await ask(scripted(calls, { text: "x", sources: [] }, outputs), fakeStore(reads));
+    await ask(scripted(calls, { kind: "chat", text: "x", sources: [] }, outputs), fakeStore(reads));
     expect(reads.filter((r) => r === "cards")).toHaveLength(MAX_TOOL_CALLS);
     expect(outputs.slice(MAX_TOOL_CALLS)).toEqual([
       expect.stringMatching(/limit reached/),
@@ -194,7 +241,7 @@ describe("answering a question", () => {
     await ask(
       scripted(
         [{ tool: "sql", input: { query: "select 1" } }],
-        { text: "x", sources: [] },
+        { kind: "chat", text: "x", sources: [] },
         outputs,
       ),
       fakeStore(),
@@ -206,7 +253,13 @@ describe("answering a question", () => {
 
   it("marks the asker as me among the members (test 14)", async () => {
     const outputs: string[] = [];
-    await ask(scripted([{ tool: "list_members", input: {} }], { text: "x", sources: [] }, outputs));
+    await ask(
+      scripted(
+        [{ tool: "list_members", input: {} }],
+        { kind: "chat", text: "x", sources: [] },
+        outputs,
+      ),
+    );
     const rows = (outputs[0] as string).split("\n").map((l) => JSON.parse(l));
     expect(rows).toEqual([
       { id: 11, name: "Аня", username: null, me: true },
@@ -219,7 +272,7 @@ describe("answering a question", () => {
     await ask(
       scripted(
         [{ tool: "hybrid_search", input: { where: "everywhere" } }],
-        { text: "x", sources: [] },
+        { kind: "chat", text: "x", sources: [] },
         outputs,
       ),
     );
@@ -229,12 +282,25 @@ describe("answering a question", () => {
 
 describe("the reply", () => {
   it("quotes with author and date and no link in a basic group (test 25)", () => {
-    const text = renderAnswer({
-      kind: "answer",
-      text: "Да.",
-      sources: [source(2, "берём")],
-    });
-    expect(text).toBe("Да.\n\nИсточники:\n— Аня, 2026-12-20 10:00 UTC: «берём»");
+    const text = renderAnswer(
+      {
+        kind: "answer",
+        text: "Да.",
+        sources: [source(2, "берём")],
+        counted: false,
+      },
+      sentAt,
+    );
+    expect(text).toBe("Да.\n\n— Аня, 20 дек: «берём»");
+  });
+
+  it("adds the year to a source from another year, and cuts long quotes", () => {
+    const old = { ...source(2, "б".repeat(100)), sentAt: new Date("2025-03-01T08:00:00Z") };
+    const text = renderAnswer(
+      { kind: "answer", text: "Да.", sources: [old], counted: false },
+      sentAt,
+    );
+    expect(text).toBe(`Да.\n\n— Аня, 1 мар 2025: «${"б".repeat(60)}…»`);
   });
 
   it("links a message of a supergroup by its chat id without -100 (test 25)", () => {
@@ -245,11 +311,15 @@ describe("the reply", () => {
   });
 
   it("fits Telegram's limit, keeping the sources", () => {
-    const text = renderAnswer({
-      kind: "answer",
-      text: "а".repeat(5000),
-      sources: [source(2, "берём")],
-    });
+    const text = renderAnswer(
+      {
+        kind: "answer",
+        text: "а".repeat(5000),
+        sources: [source(2, "берём")],
+        counted: false,
+      },
+      sentAt,
+    );
     expect(text.length).toBeLessThanOrEqual(TELEGRAM_TEXT);
     expect(text).toMatch(/«берём»$/);
   });

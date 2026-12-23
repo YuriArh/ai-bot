@@ -72,6 +72,8 @@ export interface AnsweringStore extends SearchStore {
       | (Filters & { limit: number; newest?: boolean }),
   ): Promise<MessageRow[]>;
   members(): Promise<MemberRow[]>;
+  /** The chat's current title, for a personal reply. */
+  title(): Promise<string | null>;
   /** Topics that had messages in the period, in the order they started. */
   timeline(q: Filters & { limit: number }): Promise<TimelineRow[]>;
   /** Those of the ids that are messages of this group. */

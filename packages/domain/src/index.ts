@@ -7,10 +7,12 @@ export {
   type Answer,
   AnswerFailed,
   type AnswerModel,
+  type AnswerReply,
   type AnswerTrace,
   answerQuestion,
   MAX_TOOL_CALLS,
   RECENT_MESSAGES,
+  TALK_CHARS,
   TOOL_ROWS,
   toolText,
 } from "./answering/agent.ts";
@@ -28,7 +30,13 @@ export {
   questionOf,
   type Reply,
 } from "./answering/questions.ts";
-export { messageLink, NOT_FOUND_TEXT, renderAnswer, TELEGRAM_TEXT } from "./answering/reply.ts";
+export {
+  KNOWLEDGE_NOTE,
+  messageLink,
+  NOT_FOUND_TEXT,
+  renderAnswer,
+  TELEGRAM_TEXT,
+} from "./answering/reply.ts";
 export {
   RRF_K,
   SEARCH_TOP,

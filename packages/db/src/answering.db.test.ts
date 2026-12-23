@@ -95,7 +95,10 @@ describe("the answering store", () => {
 
   it("reads nothing of another group in any method (test 1)", async () => {
     const a = db.forGroup(await twoPeople());
-    await addGroup(-2);
+    const b = await addGroup(-2);
+    await a.rename("Своя группа");
+    await db.forGroup(b).rename("Чужая группа");
+    expect(await a.title()).toBe("Своя группа");
     const petr = { id: 13, first_name: "Пётр" };
     await label(-2, [
       {

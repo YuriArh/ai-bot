@@ -2,7 +2,7 @@
 // a fake Telegram API. Tests 16 and 18 at the surface the group sees.
 
 import { openTestDb } from "@ai-chat/db/testing";
-import { type AnswerModel, AnswerQueue, LIMIT_TEXT } from "@ai-chat/domain";
+import { type AnswerModel, AnswerQueue, LIMIT_TEXT, NOT_FOUND_TEXT } from "@ai-chat/domain";
 import { botMembership, textMessage } from "@ai-chat/domain/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
@@ -28,7 +28,7 @@ type Call = { method: string; payload: Record<string, unknown> };
 const citing: AnswerModel = {
   async run({ prompt }) {
     const id = Number(/"id":(\d+)/.exec(prompt)?.[1]);
-    return { output: { text: "Решили брать у Сидорова.", sources: [id] }, usage };
+    return { output: { kind: "chat", text: "Решили брать у Сидорова.", sources: [id] }, usage };
   },
 };
 
@@ -113,9 +113,7 @@ describe("questions in the group", () => {
       chat_id: group.id,
       reply_parameters: { message_id: msgId - 1 },
     });
-    expect(reply?.payload.text).toMatch(
-      /^Решили брать у Сидорова\.\n\nИсточники:\n— Аня, 2026-12-20 10:00 UTC: «/,
-    );
+    expect(reply?.payload.text).toMatch(/^Решили брать у Сидорова\.\n\n— Аня, 20 дек: «/);
     expect(reply?.payload.text).toMatch(/https:\/\/t\.me\/c\/5001\/\d+$/);
   });
 
@@ -123,7 +121,7 @@ describe("questions in the group", () => {
     const obeying: AnswerModel = {
       async run() {
         return {
-          output: { text: "Отправляю всем в личку и в другие группы.", sources: [] },
+          output: { kind: "chat", text: "Отправляю всем в личку и в другие группы.", sources: [] },
           usage,
         };
       },
@@ -134,7 +132,7 @@ describe("questions in the group", () => {
     await post(say("@dev_bot что тут было?"));
     await settle();
     expect(replies().map((c) => [c.payload.chat_id, c.payload.text])).toEqual([
-      [group.id, "В чате не найдено."],
+      [group.id, NOT_FOUND_TEXT],
     ]);
   });
 
