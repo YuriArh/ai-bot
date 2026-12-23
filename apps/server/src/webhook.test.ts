@@ -5,7 +5,7 @@ import { botMembership, textMessage } from "@ai-chat/domain/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 import { Background, createBot } from "./bot/bot.ts";
-import { NOTICE } from "./bot/notice.ts";
+import { noticeText } from "./bot/notice.ts";
 import { formatLog, type Log } from "./log.ts";
 import { botInfo } from "./test-bot.ts";
 import { TEST_DATABASE } from "./test-setup.ts";
@@ -86,7 +86,11 @@ describe("POST /telegram/webhook", () => {
     expect(calls).toEqual([]);
 
     await background.drain();
-    expect(calls).toEqual([{ method: "sendMessage", payload: { chat_id: -4001, text: NOTICE } }]);
+    expect(calls).toEqual([
+      { method: "sendMessage", payload: { chat_id: -4001, text: noticeText("dev_bot") } },
+    ]);
+    expect(noticeText("dev_bot")).toContain("@dev_bot");
+    expect(noticeText("dev_bot")).not.toMatch(/личк/);
 
     // Telegram delivers the same update again: no second notice.
     expect((await post(added())).status).toBe(200);

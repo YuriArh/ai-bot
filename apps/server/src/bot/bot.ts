@@ -2,7 +2,7 @@ import type { Database } from "@ai-chat/db";
 import { type AnswerQueue, ingestUpdate, LIMIT_TEXT, questionOf, TgChatId } from "@ai-chat/domain";
 import { type Api, Bot, type BotConfig, type Context } from "grammy";
 import type { Log } from "../log.ts";
-import { NOTICE } from "./notice.ts";
+import { noticeText } from "./notice.ts";
 
 /** Work started by an update that must not hold up Telegram's webhook request. */
 export class Background {
@@ -60,6 +60,9 @@ export function replyIn(api: Api) {
 
 /** The grammY adapter: turns each update into a call of the ingestion use case. */
 export function createBot({ token, botInfo, db, now, log, background, answers }: BotDeps): Bot {
+  // Every bot has a username; the notice and the mention of a question need it.
+  if (!botInfo.username) throw new Error("getMe returned no username");
+  const username: string = botInfo.username;
   const bot = new Bot(token, { botInfo });
 
   bot.on(ALLOWED_UPDATES, async (ctx) => {
@@ -82,7 +85,7 @@ export function createBot({ token, botInfo, db, now, log, background, answers }:
     // After the webhook answer: a failing send must not make Telegram retry the update.
     background.run("notice", async () => {
       if (!(await db.system.claimWelcome(groupId, now()))) return;
-      await bot.api.sendMessage(chatId, NOTICE);
+      await bot.api.sendMessage(chatId, noticeText(username));
       log("notice.sent", { groupId, chatId });
     });
   });
@@ -96,8 +99,7 @@ export function createBot({ token, botInfo, db, now, log, background, answers }:
    */
   async function takeQuestion(m: NonNullable<Context["message"]>, fresh: boolean) {
     const text = m.text ?? m.caption;
-    const username = botInfo.username;
-    if (!answers || text === undefined || !m.from || !username) return;
+    if (!answers || text === undefined || !m.from) return;
     const question = questionOf(
       { text, replyToBot: m.reply_to_message?.from?.id === botInfo.id },
       username,
