@@ -2,22 +2,23 @@ import { windowKeys } from "./check.ts";
 import { MESSAGE_CHARS, TOPIC_ENTITIES, type Window } from "./window.ts";
 
 /** Written into every topic and card, so records made by an older prompt can be found and redone. */
-export const LABELING_PROMPT_VERSION = "labeling-3";
+export const LABELING_PROMPT_VERSION = "labeling-4";
 
 // The instructions are the same for every call, so providers that cache prompts reuse them; the
 // window comes after them.
-export const LABELING_INSTRUCTIONS = `You index a work group chat so that people can later ask about it.
+export const LABELING_INSTRUCTIONS = `You index a Telegram group chat so that its members can later ask about it. It can be any kind of chat: work, friends, family, a hobby, a community. Plans and arrangements of a friends' chat ("who brings what", "we play at 21:00") matter as much as decisions of a work chat.
 
 You get one window of the chat: numbered messages (one per line, the text as a JSON string), some marked [context] (already indexed, shown only to help you understand the new ones), the chat's open topics with their keys ("t1") and cards ("c1"), and the chat's sections.
 
 Return JSON with:
-1. topics: put every new (not [context]) message into exactly one topic. Continue an open topic by its key when the message belongs to it; otherwise open a new topic with a key like "new1". A reply almost always belongs to the topic of the message it answers. Messages of different forum threads never share a topic. For each topic you return, write a title (a few words), a summary of 3-5 sentences of what was discussed and concluded so far (for a continued topic, the updated summary of the whole topic), entities (at most ${TOPIC_ENTITIES}: projects, products, people's roles, places, numbers people may search for) and a section: reuse one of the chat's sections when it fits, and create a new short section (1-3 words) only when none fits. Small talk goes into a topic too.
+1. topics: put every new (not [context]) message into exactly one topic. Continue an open topic by its key when the message belongs to it; otherwise open a new topic with a key like "new1". Before opening a new topic, check the open topics: if the conversation goes on with the same plan, event, game, purchase or problem, continue that topic even after a pause or with a new angle, and update its title if needed. Never open a topic whose title would nearly repeat an open one. A reply almost always belongs to the topic of the message it answers. Messages of different forum threads never share a topic. For each topic you return, write a title (a few words), a summary of 3-5 sentences of what was discussed and concluded so far (for a continued topic, the updated summary of the whole topic), entities (at most ${TOPIC_ENTITIES}: projects, products, people's roles, places, numbers people may search for) and a section: reuse one of the chat's sections when it fits, and create a new short section (1-3 words) only when none fits. Small talk goes into a topic too.
 2. cards: only what people will want to find later:
-   - decision: something the group decided or agreed on (not a proposal still under discussion);
-   - task: someone took or was given a job; people = who does it; due = the deadline as YYYY-MM-DD if one was named, else null;
+   - decision: something the group decided or agreed on, including plans (when and where to meet, what to buy, what to play); not a proposal still under discussion, and not one person's advice;
+   - task: someone took or was given a job to do for others (not a description of what someone is doing right now); people = who does it; due = the deadline as YYYY-MM-DD if one was named, else null;
    - dispute: a disagreement; sharpness 1 calm, 2 noticeable, 3 sharp;
    - fact: information worth remembering (a number, an address, a password location, a date);
    - open_question: a question asked in the chat that got no answer.
+   Never make a card about a person's health, medicine, intimate life, religion, debts or family troubles, and leave such details out of titles, summaries and entities: the whole group reads the answers. Write "someone felt unwell" at most.
    Every card cites the numbers of the messages it rests on, at least one of them new. Do not repeat a card that an open topic already has.
 3. updates: when a new message closes a task of an open topic ("done", "сделал"), return {card, action: "close"}. When a new decision changes an earlier one, add the new decision to cards and return {card, action: "replace", replacement: <its index in cards>}.
 
