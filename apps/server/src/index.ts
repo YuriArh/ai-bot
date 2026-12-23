@@ -1,12 +1,13 @@
 // Composition root: reads config, connects, wires adapters to use cases and serves.
 // Updates come by webhook in production and by long polling in development (D41).
-import { createDb } from "@ai-chat/db";
+import { createAnalytics, createDb } from "@ai-chat/db";
+import { AnswerQueue } from "@ai-chat/domain";
 import { loadConfig } from "@ai-chat/env";
-import { embedder, labelingModel } from "@ai-chat/llm";
+import { answerModel, embedder, labelingModel } from "@ai-chat/llm";
 import { serve } from "@hono/node-server";
 import { Api } from "grammy";
 import { type AppDeps, createApp } from "./app.ts";
-import { Background, createBot } from "./bot/bot.ts";
+import { Background, createBot, replyIn } from "./bot/bot.ts";
 import { startPolling } from "./bot/polling.ts";
 import { startLabeling, startPurge } from "./jobs.ts";
 import { log } from "./log.ts";
@@ -20,14 +21,50 @@ const deps: AppDeps = { log };
 const { TELEGRAM_BOT_TOKEN: token, DATABASE_URL: dbUrl } = config;
 if (token && dbUrl) {
   const db = createDb(dbUrl);
-  const botInfo = await new Api(token).getMe();
-  const bot = createBot({ token, botInfo, db, now, log, background });
-  stops.push(startPurge({ db, now, log, background }));
+  const api = new Api(token);
+  const botInfo = await api.getMe();
   const {
     OPENROUTER_API_KEY: apiKey,
     LABELING_MODEL: model,
     LABELING_REASONING: reasoning,
+    ANSWER_MODEL: answeringModel,
+    ANALYTICS_DATABASE_URL: analyticsUrl,
   } = config;
+
+  // Questions (D53): the bot takes them into the queue, which answers and replies.
+  let answers: AnswerQueue | undefined;
+  if (apiKey && answeringModel && analyticsUrl) {
+    const analytics = createAnalytics(analyticsUrl);
+    answers = new AnswerQueue(
+      {
+        questions: db.questions,
+        store: (groupId) => db.forGroup(groupId),
+        sql: analytics,
+        embedder: embedder({ apiKey }),
+        model: answerModel({ apiKey, model: answeringModel }),
+        reply: replyIn(api),
+        now,
+        answered: (q, a) =>
+          log("question.answered", { groupId: q.groupId, reason: a.kind, ...a.trace }),
+      },
+      (q, error) => log("question.failed", { groupId: q.groupId, error }),
+    );
+    const queue = answers;
+    stops.push(
+      () => queue.drained(),
+      () => analytics.close(),
+    );
+  } else {
+    log("answering.disabled", {
+      reason: "OPENROUTER_API_KEY, ANSWER_MODEL or ANALYTICS_DATABASE_URL missing",
+    });
+  }
+  const bot = createBot({ token, botInfo, db, now, log, background, ...(answers && { answers }) });
+  if (answers) {
+    // Questions taken before a restart are answered now; those caught mid-reply are not resent.
+    for (const q of await db.questions.recover(now())) answers.push(q);
+  }
+  stops.push(startPurge({ db, now, log, background }));
   if (apiKey && model) {
     const llm = labelingModel({ apiKey, model, ...(reasoning && { reasoning }) });
     stops.push(

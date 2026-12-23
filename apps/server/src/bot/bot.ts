@@ -1,6 +1,13 @@
 import type { Database } from "@ai-chat/db";
-import { ingestUpdate } from "@ai-chat/domain";
-import { Bot, type BotConfig, type Context } from "grammy";
+import {
+  type AnswerQueue,
+  askOf,
+  decisionsText,
+  ingestUpdate,
+  LIMIT_TEXT,
+  TgChatId,
+} from "@ai-chat/domain";
+import { type Api, Bot, type BotConfig, type Context } from "grammy";
 import type { Log } from "../log.ts";
 import { NOTICE } from "./notice.ts";
 
@@ -44,10 +51,22 @@ export type BotDeps = {
   now: () => Date;
   log: Log;
   background: Background;
+  /** Questions to the bot; without it the bot only stores messages. */
+  answers?: AnswerQueue;
 };
 
+/** Sends `text` as a reply to a message, as plain text without link previews. */
+export function replyIn(api: Api) {
+  return async (chatId: number, replyToMsgId: number, text: string) => {
+    await api.sendMessage(chatId, text, {
+      reply_parameters: { message_id: replyToMsgId, allow_sending_without_reply: true },
+      link_preview_options: { is_disabled: true },
+    });
+  };
+}
+
 /** The grammY adapter: turns each update into a call of the ingestion use case. */
-export function createBot({ token, botInfo, db, now, log, background }: BotDeps): Bot {
+export function createBot({ token, botInfo, db, now, log, background, answers }: BotDeps): Bot {
   const bot = new Bot(token, { botInfo });
 
   bot.on(ALLOWED_UPDATES, async (ctx) => {
@@ -60,6 +79,10 @@ export function createBot({ token, botInfo, db, now, log, background }: BotDeps)
       });
       return;
     }
+    if (result.kind === "stored" && result.decision === "save" && ctx.message) {
+      await takeQuestion(ctx.message, result.fresh);
+      return;
+    }
     if (result.kind !== "joined") return;
 
     const { groupId, chatId } = result;
@@ -70,6 +93,40 @@ export function createBot({ token, botInfo, db, now, log, background }: BotDeps)
       log("notice.sent", { groupId, chatId });
     });
   });
+
+  const reply = replyIn(bot.api);
+
+  /**
+   * A stored group message addressed to the bot becomes a question or `/решения` (D53). A repeat of
+   * an update (Telegram retries until it gets 200) queues nothing new: the question is unique by
+   * its message; replies that are not queued go out only for a message stored the first time.
+   */
+  async function takeQuestion(m: NonNullable<Context["message"]>, fresh: boolean) {
+    const text = m.text ?? m.caption;
+    const username = botInfo.username;
+    if (!answers || text === undefined || !m.from || !username) return;
+    const ask = askOf({ text, replyToBot: m.reply_to_message?.from?.id === botInfo.id }, username);
+    if (!ask) return;
+    const group = await db.system.findGroup(TgChatId.parse(m.chat.id));
+    if (group?.state.status !== "active") return;
+    const groupId = group.id;
+    if (ask.kind === "decisions") {
+      if (!fresh) return;
+      background.run("decisions", async () => {
+        await reply(m.chat.id, m.message_id, await decisionsText(db.forGroup(groupId), now()));
+      });
+      return;
+    }
+    const r = await db.questions.enqueue(
+      { groupId, tgUserId: m.from.id, tgChatId: m.chat.id, msgId: m.message_id, text: ask.text },
+      now(),
+    );
+    log("question.received", { groupId, reason: r.kind });
+    if (r.kind === "queued") answers.push(r.question);
+    if (r.kind === "over-limit" && fresh) {
+      background.run("question.limit", () => reply(m.chat.id, m.message_id, LIMIT_TEXT));
+    }
+  }
 
   return bot;
 }

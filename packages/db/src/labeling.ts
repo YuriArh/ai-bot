@@ -250,8 +250,12 @@ export function labelingStore(db: Db): LabelingStore {
 
 type Claimed = { chunkId: number; groupId: GroupId; lease: string; attempts: number };
 
+// D47: a group is labeled while the bot joined less than 14 days ago or someone asked it a
+// question in the last 14 days; a sleeping group catches up after its first question.
 const activeGroup = (now: Date) =>
-  sql`g.status = 'active' and g.joined_at > ${ms(now, -ACTIVE_MS)}::timestamptz`;
+  sql`g.status = 'active' and (g.joined_at > ${ms(now, -ACTIVE_MS)}::timestamptz
+    or exists (select 1 from questions q where q.group_id = g.id
+      and q.created_at > ${ms(now, -ACTIVE_MS)}::timestamptz))`;
 
 /**
  * An earlier window to run again, first found wins: its lease ran out (the process stopped

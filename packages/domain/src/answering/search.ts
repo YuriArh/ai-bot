@@ -1,4 +1,5 @@
 import type { CardType } from "../labeling/window.ts";
+import type { Filters } from "./store.ts";
 
 /** Candidates from each of full-text and vector search, and results given to the agent (D50). */
 export const SEARCH_TOP = 20;
@@ -13,6 +14,7 @@ export type SearchQuery = {
   text: string;
   /** The query's vector and its model; null searches by words only. Messages have no vectors. */
   vector: { values: number[]; model: string } | null;
+  filters?: Filters;
 };
 
 export type SearchHit =
@@ -29,6 +31,7 @@ export type SearchHit =
       id: number;
       type: CardType;
       summary: string;
+      messageIds: number[];
       topicId: number;
       taskStatus: "open" | "done" | null;
       due: string | null;
@@ -37,6 +40,7 @@ export type SearchHit =
   | {
       kind: "message";
       id: number;
+      authorId: number | null;
       authorName: string;
       sentAt: Date;
       text: string;

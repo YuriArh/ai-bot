@@ -8,6 +8,9 @@ type Fields = {
   count?: number;
   port?: number;
   error?: unknown;
+  toolCalls?: number;
+  searches?: number;
+  ranks?: (number | null)[];
 };
 
 export type Log = (event: string, fields?: Fields) => void;

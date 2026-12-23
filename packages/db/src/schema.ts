@@ -276,3 +276,37 @@ export const usage = pgTable(
   },
   (t) => [primaryKey({ columns: [t.groupId, t.day] })],
 );
+
+/**
+ * A question to the bot (D53): written before it is answered, so a restart finishes it. `sending`
+ * is written before the reply goes out; a question found in `sending` after a restart is not sent
+ * again (better no answer than two).
+ */
+export const questions = pgTable(
+  "questions",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    groupId: groupRef(),
+    tgUserId: tgId("tg_user_id").notNull(),
+    // Where the question was asked, to reply to it: the chat id at that time and the message.
+    tgChatId: tgId("tg_chat_id").notNull(),
+    msgId: tgId("msg_id").notNull(),
+    text: text("text").notNull(),
+    status: text("status", { enum: ["waiting", "running", "sending", "done", "failed"] }).notNull(),
+    answer: text("answer"),
+    error: text("error"),
+    createdAt: at("created_at").notNull(),
+    finishedAt: at("finished_at"),
+  },
+  (t) => [
+    check(
+      "questions_status_check",
+      sql`${t.status} in ('waiting', 'running', 'sending', 'done', 'failed')`,
+    ),
+    uniqueIndex("questions_group_chat_msg_key").on(t.groupId, t.tgChatId, t.msgId),
+    index("questions_group_created_idx").on(t.groupId, t.createdAt),
+    index("questions_unfinished_idx")
+      .on(t.status)
+      .where(sql`${t.status} in ('waiting', 'running', 'sending')`),
+  ],
+);

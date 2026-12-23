@@ -1,6 +1,39 @@
 // The domain: types, rules and use cases, pure (no database, Hono, grammY or AI SDK), one folder
 // per context: ingestion, labeling, and answering next.
 export {
+  AgentAnswer,
+  type AgentTool,
+  ANSWERING_INSTRUCTIONS,
+  type Answer,
+  AnswerFailed,
+  type AnswerModel,
+  type AnswerTrace,
+  answerQuestion,
+  MAX_TOOL_CALLS,
+  RECENT_MESSAGES,
+  TOOL_ROWS,
+  toolText,
+} from "./answering/agent.ts";
+export {
+  ANSWERING_AT_ONCE,
+  type AnswerDeps,
+  AnswerQueue,
+  type Ask,
+  askOf,
+  DECISIONS_DAYS,
+  DECISIONS_SHOWN,
+  decisionsText,
+  FAILED_TEXT,
+  handleQuestion,
+  LIMIT_TEXT,
+  QUESTIONS_PER_GROUP,
+  QUESTIONS_PER_PERSON,
+  type Question,
+  type QuestionStore,
+  type Reply,
+} from "./answering/questions.ts";
+export { messageLink, NOT_FOUND_TEXT, renderAnswer, TELEGRAM_TEXT } from "./answering/reply.ts";
+export {
   RRF_K,
   SEARCH_TOP,
   type SearchHit,
@@ -8,6 +41,15 @@ export {
   type SearchStore,
   type SearchTarget,
 } from "./answering/search.ts";
+export type {
+  AnsweringStore,
+  CardRow,
+  Filters,
+  MemberRow,
+  MessageRow,
+  SourceRow,
+  TimelineRow,
+} from "./answering/store.ts";
 export { SQL_ROWS, SQL_TIMEOUT_MS, type SqlRunner, TOOL_CHARS } from "./answering/tools.ts";
 export { GroupId, MessageId, TgChatId, TgMessageId, TgUserId } from "./ingest/ids.ts";
 export {
@@ -41,6 +83,7 @@ export { LABELING_INSTRUCTIONS, LABELING_PROMPT_VERSION } from "./labeling/promp
 export { LabelingAnswer } from "./labeling/schema.ts";
 export {
   ACTIVE_MS,
+  CARD_TYPES,
   type CardType,
   LEASE_MS,
   MEMORY_CARDS_PER_TOPIC,

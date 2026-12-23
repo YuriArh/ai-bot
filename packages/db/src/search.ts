@@ -10,6 +10,7 @@ import {
 import { type SQL, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { vectorParam } from "./embedding.ts";
+import { cardFilter, messageFilter, topicFilter } from "./filters.ts";
 import type * as schema from "./schema.ts";
 
 type Db = PostgresJsDatabase<typeof schema>;
@@ -23,7 +24,7 @@ const anyWord = (text: string) =>
 export function searchStore(db: Db, groupId: GroupId): SearchStore {
   return {
     async search(q) {
-      if (q.target === "messages") return searchMessages(db, groupId, q.text);
+      if (q.target === "messages") return searchMessages(db, groupId, q);
       return q.target === "topics" ? searchTopics(db, groupId, q) : searchCards(db, groupId, q);
     },
   };
@@ -55,8 +56,8 @@ function fused(rows: SQL, q: SearchQuery): SQL {
 }
 
 async function searchTopics(db: Db, groupId: GroupId, q: SearchQuery): Promise<SearchHit[]> {
-  const rows = sql`select id, tsv, embedding, embedding_model from topics
-    where group_id = ${groupId}`;
+  const rows = sql`select t.id, t.tsv, t.embedding, t.embedding_model from topics t
+    where t.group_id = ${groupId} and ${topicFilter(q.filters ?? {})}`;
   const found = await db.execute<{
     id: number;
     title: string;
@@ -80,18 +81,19 @@ async function searchTopics(db: Db, groupId: GroupId, q: SearchQuery): Promise<S
 }
 
 async function searchCards(db: Db, groupId: GroupId, q: SearchQuery): Promise<SearchHit[]> {
-  const rows = sql`select id, tsv, embedding, embedding_model from cards
-    where group_id = ${groupId} and replaced_by is null`;
+  const rows = sql`select k.id, k.tsv, k.embedding, k.embedding_model from cards k
+    where k.group_id = ${groupId} and k.replaced_by is null and ${cardFilter(q.filters ?? {})}`;
   const found = await db.execute<{
     id: number;
     type: CardType;
     summary: string;
+    msg_ids: number[];
     topic_id: number;
     task_status: "open" | "done" | null;
     due: string | null;
     created_at: string;
   }>(sql`
-    select k.id, k.type, k.summary, k.topic_id, k.task_status, k.due::text as due, k.created_at
+    select k.id, k.type, k.summary, k.msg_ids, k.topic_id, k.task_status, k.due::text as due, k.created_at
     from (${fused(rows, q)}) h
     join cards k on k.id = h.id and k.group_id = ${groupId}
     order by h.score desc, h.id desc`);
@@ -100,6 +102,7 @@ async function searchCards(db: Db, groupId: GroupId, q: SearchQuery): Promise<Se
     id: Number(r.id),
     type: r.type,
     summary: r.summary,
+    messageIds: r.msg_ids.map(Number),
     topicId: Number(r.topic_id),
     taskStatus: r.task_status,
     due: r.due,
@@ -112,9 +115,11 @@ async function searchCards(db: Db, groupId: GroupId, q: SearchQuery): Promise<Se
  * found through the topic it belongs to. The message's own words weigh most (A), the topic's
  * less (C); candidates come from both indexes.
  */
-async function searchMessages(db: Db, groupId: GroupId, text: string): Promise<SearchHit[]> {
+async function searchMessages(db: Db, groupId: GroupId, q: SearchQuery): Promise<SearchHit[]> {
+  const text = q.text;
   const found = await db.execute<{
     id: number;
+    author_id: number | null;
     author_name: string;
     sent_at: string;
     text: string;
@@ -127,7 +132,7 @@ async function searchMessages(db: Db, groupId: GroupId, text: string): Promise<S
       select mt.message_id from topics t join message_topics mt on mt.topic_id = t.id, q
       where t.group_id = ${groupId} and mt.group_id = ${groupId} and t.tsv @@ q.q
     )
-    select m.id, m.sent_at, m.text, t.id as topic_id,
+    select m.id, m.tg_user_id as author_id, m.sent_at, m.text, t.id as topic_id,
       coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''),
         m.sender_chat_title, '?') as author_name
     from candidates c
@@ -136,12 +141,14 @@ async function searchMessages(db: Db, groupId: GroupId, text: string): Promise<S
     left join topics t on t.id = mt.topic_id
     left join members p on p.group_id = m.group_id and p.tg_user_id = m.tg_user_id
     cross join q
+    where ${messageFilter(q.filters ?? {})}
     order by ts_rank(setweight(m.tsv, 'A') || setweight(coalesce(t.tsv, ''::tsvector), 'C'), q.q)
       desc, m.sent_at desc, m.id desc
     limit ${SEARCH_TOP}`);
   return found.map((r) => ({
     kind: "message",
     id: Number(r.id),
+    authorId: r.author_id === null ? null : Number(r.author_id),
     authorName: r.author_name,
     sentAt: new Date(r.sent_at),
     text: r.text,

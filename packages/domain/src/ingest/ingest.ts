@@ -31,8 +31,8 @@ export interface IngestStore {
 export interface GroupStore {
   rename(title: string): Promise<void>;
   upsertMember(person: Person, seenAt: Date): Promise<void>;
-  /** Inserts once; a repeat of the same update changes nothing. */
-  saveMessage(message: IncomingMessage): Promise<void>;
+  /** Inserts once; a repeat of the same update changes nothing. Returns whether it was new. */
+  saveMessage(message: IncomingMessage): Promise<boolean>;
   /**
    * Updates a stored message's text and counts the edit in its version, which labeling compares
    * with the version a window read. If it is not stored, inserts it only when `insertIfMissing`
@@ -42,7 +42,9 @@ export interface GroupStore {
 }
 
 export type IngestResult =
-  | { kind: "stored"; decision: Decision["kind"] }
+  // `fresh`: stored now for the first time, not a repeat of an update already handled.
+  | { kind: "stored"; decision: "save"; fresh: boolean }
+  | { kind: "stored"; decision: Exclude<Decision["kind"], "save"> }
   | { kind: "joined"; groupId: GroupId; chatId: TgChatId }
   | {
       kind: "skipped";
@@ -103,11 +105,12 @@ export async function ingestUpdate(
         if (!(await g.applyEdit(m, { insertIfMissing }))) {
           return { kind: "skipped", reason: "edit-before-join", updateId, chatId: m.chatId };
         }
-      } else {
-        await g.saveMessage(m);
+        if (m.author.kind === "user") await g.upsertMember(m.author.user, m.editedAt ?? m.sentAt);
+        return { kind: "stored", decision: d.kind };
       }
-      if (m.author.kind === "user") await g.upsertMember(m.author.user, m.editedAt ?? m.sentAt);
-      return { kind: "stored", decision: d.kind };
+      const fresh = await g.saveMessage(m);
+      if (m.author.kind === "user") await g.upsertMember(m.author.user, m.sentAt);
+      return { kind: "stored", decision: d.kind, fresh };
     }
   }
 }

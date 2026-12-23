@@ -129,6 +129,16 @@ describe("when a window is taken", () => {
     expect(await claim(at(60))).toBeUndefined();
   });
 
+  it("labels a sleeping group again once someone asks the bot a question (D47)", async () => {
+    const g = await addGroup(group, at(-15 * 24 * 60));
+    await say("привет", at(1));
+    await db.questions.enqueue(
+      { groupId: g, tgUserId: 11, tgChatId: group.id, msgId: 9000, text: "что решили?" },
+      at(2),
+    );
+    expect(await claim(at(60))).toBeDefined();
+  });
+
   it("maps a reply to the message it answers when that message is in the window", async () => {
     await addGroup();
     const q = await say("кто едет?", at(1));

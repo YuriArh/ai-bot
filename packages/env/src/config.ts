@@ -22,6 +22,11 @@ const schema = z
     // Reasoning effort for LABELING_MODEL: the lowest the model accepts (label:compare prints it).
     // Unset, the model's default applies, and a reasoning model may spend its output limit on it.
     LABELING_REASONING: z.enum(["none", "minimal", "low", "medium", "high"]).optional(),
+    // OpenRouter model id of the answering agent (D51); unset, the bot does not answer questions.
+    ANSWER_MODEL: z
+      .string()
+      .regex(/^[\w.-]+\/[\w.:-]+$/)
+      .optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "production") return;

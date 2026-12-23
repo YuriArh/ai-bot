@@ -1,129 +1,15 @@
 // Search and vectors against the real database (D50, ADR-0016): tests 12 and 22, messages found
 // through their topic, the embedding job.
 
-import {
-  EMBEDDING_DIMENSIONS,
-  type Embedder,
-  embedPending,
-  type GroupId,
-  ingestUpdate,
-  type LabelingPlan,
-  type SearchHit,
-  type SearchQuery,
-  type Window,
-} from "@ai-chat/domain";
-import { botMembership, textMessage } from "@ai-chat/domain/testing";
+import { type Embedder, embedPending, type SearchHit, type SearchQuery } from "@ai-chat/domain";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { axis, fixtures, TEST_EMBEDDER as MODEL, t0 } from "./fixtures.ts";
 import { openTestDb } from "./testing.ts";
 
 const db = openTestDb();
 afterAll(() => db.close());
 beforeEach(() => db.reset());
-
-const t0 = new Date("2026-12-01T10:00:00Z");
-let clock = 0;
-const later = () => new Date(t0.getTime() + ++clock * 60 * 60_000);
-const meta = { model: "test-model", promptVersion: "labeling-test" };
-const ann = { id: 11, first_name: "Аня" };
-const MODEL = "test-embedder";
-
-/** A unit vector along axis `i`: two of them are as far apart as vectors get. */
-function axis(i: number): number[] {
-  const v = new Array<number>(EMBEDDING_DIMENSIONS).fill(0);
-  v[i] = 1;
-  return v;
-}
-
-let msgId = 1;
-async function addGroup(chatId: number): Promise<GroupId> {
-  const r = await ingestUpdate(
-    db.system,
-    botMembership({
-      chat: { id: chatId },
-      by: ann,
-      bot: { id: 99 },
-      from: "left",
-      to: "member",
-      at: t0,
-    }),
-    t0,
-  );
-  if (r.kind !== "joined") throw new Error("not joined");
-  return r.groupId;
-}
-
-type TopicSpec = {
-  title: string;
-  summary?: string;
-  entities?: string[];
-  messages: string[];
-  cards?: string[];
-  existingId?: number;
-};
-
-/** Says the topics' messages, then labels them as one window: one topic per spec, cards on it. */
-async function label(chatId: number, specs: TopicSpec[]): Promise<Window> {
-  const when = later();
-  for (const s of specs) {
-    for (const text of s.messages) {
-      await ingestUpdate(
-        db.system,
-        textMessage({ chat: { id: chatId }, from: ann, msgId: msgId++, text, at: when }),
-        when,
-      );
-    }
-  }
-  const w = await db.labeling.claimNextWindow(new Date(when.getTime() + 31 * 60_000));
-  if (!w) throw new Error("no window");
-  const own = w.messages.filter((m) => !m.isContext);
-  let next = 0;
-  const plan: LabelingPlan = {
-    topics: [],
-    cards: [],
-    closeCards: [],
-    replaceCards: [],
-    dropped: [],
-  };
-  specs.forEach((s, i) => {
-    const ids = own.slice(next, next + s.messages.length).map((m) => m.id);
-    next += s.messages.length;
-    plan.topics.push({
-      existingId: s.existingId ?? null,
-      title: s.title,
-      summary: s.summary ?? s.title,
-      entities: s.entities ?? [],
-      section: "Общее",
-      messageIds: ids,
-    });
-    for (const summary of s.cards ?? []) {
-      plan.cards.push({
-        type: "fact",
-        topic: i,
-        summary,
-        people: [],
-        messageIds: [ids[0] as Window["messages"][number]["id"]],
-        due: null,
-        sharpness: null,
-      });
-    }
-  });
-  if (!(await db.labeling.saveLabeling(w, plan, meta, when))) throw new Error("not saved");
-  return w;
-}
-
-/** Gives each row of the group the vector `vectors` names by title (cards: by summary). */
-async function setVectors(g: GroupId, vectors: Record<string, number[]>, model = MODEL) {
-  const batch = await db.embedding.nextToEmbed(model, 100);
-  if (!batch || batch.groupId !== g) throw new Error("nothing to embed in the group");
-  await db.embedding.saveEmbeddings(
-    g,
-    model,
-    batch.items.map((item) => {
-      const key = item.kind === "topic" ? item.title : item.summary;
-      return { item, vector: vectors[key] ?? axis(1000) };
-    }),
-  );
-}
+const { addGroup, label, setVectors } = fixtures(db);
 
 const titles = (hits: SearchHit[]) =>
   hits.map((h) => (h.kind === "topic" ? h.title : h.kind === "card" ? h.summary : h.text));

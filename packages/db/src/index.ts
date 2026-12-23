@@ -1,4 +1,5 @@
 import type {
+  AnsweringStore,
   EmbeddingStore,
   GroupChat,
   GroupStore,
@@ -6,7 +7,7 @@ import type {
   IngestStore,
   LabelingStore,
   Person,
-  SearchStore,
+  QuestionStore,
   StoredGroup,
 } from "@ai-chat/domain";
 import { GroupId, type TgChatId } from "@ai-chat/domain";
@@ -16,11 +17,12 @@ import postgres from "postgres";
 
 export { createAnalytics } from "./analytics.ts";
 
+import { answeringStore } from "./answering.ts";
 import { embeddingStore } from "./embedding.ts";
 import { labelingStore } from "./labeling.ts";
+import { questionStore } from "./questions.ts";
 import * as schema from "./schema.ts";
 import { groups, members, messages } from "./schema.ts";
-import { searchStore } from "./search.ts";
 
 type Db = PostgresJsDatabase<typeof schema>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -35,12 +37,14 @@ export interface SystemStore extends IngestStore {
 
 export type Database = {
   /** The only way to reach one group's records. */
-  forGroup(groupId: GroupId): GroupStore & SearchStore;
+  forGroup(groupId: GroupId): GroupStore & AnsweringStore;
   system: SystemStore;
   /** The labeling job: claims windows across groups, then works inside the claimed group. */
   labeling: LabelingStore;
   /** Vectors of topics and cards: picks the next group with rows to embed, then works inside it. */
   embedding: EmbeddingStore;
+  /** Questions to the bot: written per group, recovered across groups after a restart. */
+  questions: QuestionStore;
   close(): Promise<void>;
 };
 
@@ -50,13 +54,14 @@ export function createDb(databaseUrl: string): Database {
   const db = drizzle({ client, schema });
   const forGroup = (groupId: GroupId) => ({
     ...groupStore(db, groupId),
-    ...searchStore(db, groupId),
+    ...answeringStore(db, groupId),
   });
   return {
     forGroup,
     system: systemStore(db, forGroup),
     labeling: labelingStore(db),
     embedding: embeddingStore(db),
+    questions: questionStore(db),
     close: () => client.end(),
   };
 }
@@ -81,9 +86,14 @@ function groupStore(db: Db, groupId: GroupId): GroupStore {
     },
 
     async saveMessage(m) {
-      await db.transaction(async (tx) => {
-        await tx.insert(messages).values(messageRow(groupId, m)).onConflictDoNothing();
+      return db.transaction(async (tx) => {
+        const made = await tx
+          .insert(messages)
+          .values(messageRow(groupId, m))
+          .onConflictDoNothing()
+          .returning({ id: messages.id });
         await touch(tx, groupId, m.sentAt);
+        return made.length > 0;
       });
     },
 
