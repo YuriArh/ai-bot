@@ -4,43 +4,32 @@ import { AnswerFailed, type AnswerModel } from "./agent.ts";
 import {
   type AnswerDeps,
   AnswerQueue,
-  askOf,
   FAILED_TEXT,
   handleQuestion,
   type Question,
   type QuestionStore,
+  questionOf,
 } from "./questions.ts";
 import type { AnsweringStore } from "./store.ts";
 
 describe("what is addressed to the bot", () => {
   const bot = "dev_bot";
   it("takes a mention or a reply to the bot as a question, without the mention", () => {
-    expect(askOf({ text: "@dev_bot что решили?", replyToBot: false }, bot)).toEqual({
-      kind: "question",
-      text: "что решили?",
-    });
-    expect(askOf({ text: "а ты @Dev_Bot знаешь?", replyToBot: false }, bot)).toEqual({
-      kind: "question",
-      text: "а ты знаешь?",
-    });
-    expect(askOf({ text: "а почему?", replyToBot: true }, bot)).toEqual({
-      kind: "question",
-      text: "а почему?",
-    });
+    expect(questionOf({ text: "@dev_bot что решили?", replyToBot: false }, bot)).toBe(
+      "что решили?",
+    );
+    expect(questionOf({ text: "а ты @Dev_Bot знаешь?", replyToBot: false }, bot)).toBe(
+      "а ты знаешь?",
+    );
+    expect(questionOf({ text: "а почему?", replyToBot: true }, bot)).toBe("а почему?");
   });
 
-  it("ignores other messages, other bots and an empty mention", () => {
-    expect(askOf({ text: "что решили?", replyToBot: false }, bot)).toBeUndefined();
-    expect(askOf({ text: "@dev_bot_2 что?", replyToBot: false }, bot)).toBeUndefined();
-    expect(askOf({ text: "@dev_bot", replyToBot: false }, bot)).toBeUndefined();
-  });
-
-  it("takes /решения, also addressed to this bot, but not to another", () => {
-    expect(askOf({ text: "/решения", replyToBot: false }, bot)).toEqual({ kind: "decisions" });
-    expect(askOf({ text: "/решения@dev_bot", replyToBot: false }, bot)).toEqual({
-      kind: "decisions",
-    });
-    expect(askOf({ text: "/решения@other_bot", replyToBot: false }, bot)).toBeUndefined();
+  it("ignores other messages, other bots, an empty mention and commands (D57)", () => {
+    expect(questionOf({ text: "что решили?", replyToBot: false }, bot)).toBeUndefined();
+    expect(questionOf({ text: "@dev_bot_2 что?", replyToBot: false }, bot)).toBeUndefined();
+    expect(questionOf({ text: "@dev_bot", replyToBot: false }, bot)).toBeUndefined();
+    expect(questionOf({ text: "/решения", replyToBot: false }, bot)).toBeUndefined();
+    expect(questionOf({ text: "/решения@dev_bot", replyToBot: false }, bot)).toBeUndefined();
   });
 });
 

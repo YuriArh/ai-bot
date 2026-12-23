@@ -1,12 +1,5 @@
 import type { Database } from "@ai-chat/db";
-import {
-  type AnswerQueue,
-  askOf,
-  decisionsText,
-  ingestUpdate,
-  LIMIT_TEXT,
-  TgChatId,
-} from "@ai-chat/domain";
+import { type AnswerQueue, ingestUpdate, LIMIT_TEXT, questionOf, TgChatId } from "@ai-chat/domain";
 import { type Api, Bot, type BotConfig, type Context } from "grammy";
 import type { Log } from "../log.ts";
 import { NOTICE } from "./notice.ts";
@@ -97,28 +90,24 @@ export function createBot({ token, botInfo, db, now, log, background, answers }:
   const reply = replyIn(bot.api);
 
   /**
-   * A stored group message addressed to the bot becomes a question or `/решения` (D53). A repeat of
-   * an update (Telegram retries until it gets 200) queues nothing new: the question is unique by
-   * its message; replies that are not queued go out only for a message stored the first time.
+   * A stored group message addressed to the bot becomes a question (D53). A repeat of an update
+   * (Telegram retries until it gets 200) queues nothing new: the question is unique by its message;
+   * the limit notice goes out only for a message stored the first time.
    */
   async function takeQuestion(m: NonNullable<Context["message"]>, fresh: boolean) {
     const text = m.text ?? m.caption;
     const username = botInfo.username;
     if (!answers || text === undefined || !m.from || !username) return;
-    const ask = askOf({ text, replyToBot: m.reply_to_message?.from?.id === botInfo.id }, username);
-    if (!ask) return;
+    const question = questionOf(
+      { text, replyToBot: m.reply_to_message?.from?.id === botInfo.id },
+      username,
+    );
+    if (!question) return;
     const group = await db.system.findGroup(TgChatId.parse(m.chat.id));
     if (group?.state.status !== "active") return;
     const groupId = group.id;
-    if (ask.kind === "decisions") {
-      if (!fresh) return;
-      background.run("decisions", async () => {
-        await reply(m.chat.id, m.message_id, await decisionsText(db.forGroup(groupId), now()));
-      });
-      return;
-    }
     const r = await db.questions.enqueue(
-      { groupId, tgUserId: m.from.id, tgChatId: m.chat.id, msgId: m.message_id, text: ask.text },
+      { groupId, tgUserId: m.from.id, tgChatId: m.chat.id, msgId: m.message_id, text: question },
       now(),
     );
     log("question.received", { groupId, reason: r.kind });

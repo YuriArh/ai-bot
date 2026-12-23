@@ -18,11 +18,6 @@ export {
   ANSWERING_AT_ONCE,
   type AnswerDeps,
   AnswerQueue,
-  type Ask,
-  askOf,
-  DECISIONS_DAYS,
-  DECISIONS_SHOWN,
-  decisionsText,
   FAILED_TEXT,
   handleQuestion,
   LIMIT_TEXT,
@@ -30,6 +25,7 @@ export {
   QUESTIONS_PER_PERSON,
   type Question,
   type QuestionStore,
+  questionOf,
   type Reply,
 } from "./answering/questions.ts";
 export { messageLink, NOT_FOUND_TEXT, renderAnswer, TELEGRAM_TEXT } from "./answering/reply.ts";

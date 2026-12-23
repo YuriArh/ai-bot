@@ -17,26 +17,18 @@ export const LIMIT_TEXT =
   "Лимит вопросов в этом месяце исчерпан: 30 на человека и 100 на группу. Он обнулится 1-го числа.";
 export const FAILED_TEXT = "Не получилось ответить. Попробуйте спросить ещё раз позже.";
 
-/** What a message to the bot asks for. */
-export type Ask = { kind: "question"; text: string } | { kind: "decisions" };
-
 /**
- * Is a group message addressed to the bot (D53)? A mention `@bot …` or a reply to one of the
- * bot's messages is a question; `/решения` lists the latest decisions and tasks without the model.
+ * The question in a group message addressed to the bot (D53, D57): a mention `@bot …` or a reply
+ * to one of the bot's messages. There are no commands: everything is a question.
  */
-export function askOf(
+export function questionOf(
   m: { text: string; replyToBot: boolean },
   botUsername: string,
-): Ask | undefined {
-  const text = m.text.trim();
-  const command = /^\/решения(@\S+)?(\s|$)/i.exec(text);
-  if (command && (!command[1] || command[1].toLowerCase() === `@${botUsername.toLowerCase()}`)) {
-    return { kind: "decisions" };
-  }
+): string | undefined {
   const mention = new RegExp(`(^|\\s)@${botUsername}\\b`, "i");
-  if (!mention.test(text) && !m.replyToBot) return undefined;
-  const question = text.replace(mention, " ").replace(/\s+/g, " ").trim();
-  return question === "" ? undefined : { kind: "question", text: question };
+  if (!mention.test(m.text) && !m.replyToBot) return undefined;
+  const question = m.text.replace(mention, " ").replace(/\s+/g, " ").trim();
+  return question === "" ? undefined : question;
 }
 
 export type Question = {
@@ -136,31 +128,6 @@ export async function handleQuestion(
   await questions.done(q.id, now());
   deps.answered?.(q, answer);
   return answer.kind;
-}
-
-/** Days `/решения` looks back, and how many it lists (D53). */
-export const DECISIONS_DAYS = 30;
-export const DECISIONS_SHOWN = 10;
-
-/** `/решения`: the latest decisions and tasks of 30 days, from the cards, without the model. */
-export async function decisionsText(store: AnsweringStore, now: Date): Promise<string> {
-  const since = new Date(now.getTime() - DECISIONS_DAYS * 24 * 60 * 60 * 1000);
-  const [decisions, tasks] = await Promise.all([
-    store.cards({ type: "decision", since, limit: DECISIONS_SHOWN }),
-    store.cards({ type: "task", since, limit: DECISIONS_SHOWN }),
-  ]);
-  const rows = [...decisions.rows, ...tasks.rows]
-    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id - a.id)
-    .slice(0, DECISIONS_SHOWN);
-  if (rows.length === 0) return `За ${DECISIONS_DAYS} дней решений и задач не найдено.`;
-  const line = (c: (typeof rows)[number]) => {
-    const day = c.createdAt.toISOString().slice(0, 10);
-    if (c.type === "decision") return `— ${day} решение: ${c.summary}`;
-    const due = c.due ? `, срок ${c.due}` : "";
-    const done = c.taskStatus === "done" ? " (сделано)" : "";
-    return `— ${day} задача: ${c.summary}${due}${done}`;
-  };
-  return [`Решения и задачи за ${DECISIONS_DAYS} дней:`, ...rows.map(line)].join("\n");
 }
 
 /** Runs queued questions, at most `ANSWERING_AT_ONCE` at a time, in the order they came. */

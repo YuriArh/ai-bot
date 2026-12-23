@@ -163,7 +163,7 @@ describe("questions in the group", () => {
     expect(await db.questions.recover(now)).toEqual([]);
   });
 
-  it("lists decisions for /решения without the model", async () => {
+  it("does not answer commands: everything goes through a question (D57)", async () => {
     const { post, settle, replies } = setup({
       async run() {
         throw new Error("the model must not be asked");
@@ -171,10 +171,9 @@ describe("questions in the group", () => {
     });
     await post(join());
     await post(say("/решения"));
+    await post(say("/решения@dev_bot"));
     await settle();
-    expect(replies().map((c) => c.payload.text)).toEqual([
-      "За 30 дней решений и задач не найдено.",
-    ]);
+    expect(replies()).toEqual([]);
   });
 
   it("tells the asker when the month's limit is reached", async () => {
@@ -190,14 +189,11 @@ describe("questions in the group", () => {
     const { post, settle, replies } = setup();
     await post(join());
     const question = say("@dev_bot что решили?");
-    const decisions = say("/решения");
     await post(question);
-    await post(decisions);
     await settle();
     await post(question);
-    await post(decisions);
     await settle();
-    expect(replies()).toHaveLength(2);
+    expect(replies()).toHaveLength(1);
   });
 
   it("does not repeat the limit notice for a repeated update", async () => {

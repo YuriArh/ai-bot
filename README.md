@@ -1,6 +1,6 @@
 # ai-chat
 
-A Telegram bot that keeps a group chat's history and answers questions about it: what was decided, whether something was said, when people argued. It stores the group's messages, labels them into cards (decisions, agreements, disputes, facts) and answers in the group (`/решения`) and in a Telegram mini-app opened from the private chat with the bot. Every answer cites its sources: quotes with author and date.
+A Telegram bot that keeps a group chat's history and answers questions about it: what was decided, whether something was said, when people argued. It stores the group's messages, labels them into cards (decisions, agreements, disputes, facts) and answers in the group (mention the bot or reply to it) and in a Telegram mini-app opened from the private chat with the bot. Every answer cites its sources: quotes with author and date.
 
 **Status:** phase 1 of [the plan](docs/plan/bot-system-plan.md) is built: the schema, group-scoped data access and ingestion (messages, edits, the group lifecycle, the supergroup migration). It has been checked live with a development bot. Labeling, search and answers are phase 2.
 
