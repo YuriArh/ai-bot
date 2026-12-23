@@ -13,6 +13,9 @@ import { GroupId, type TgChatId } from "@ai-chat/domain";
 import { and, eq, isNull, lte, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+
+export { createAnalytics } from "./analytics.ts";
+
 import { embeddingStore } from "./embedding.ts";
 import { labelingStore } from "./labeling.ts";
 import * as schema from "./schema.ts";

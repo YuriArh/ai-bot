@@ -7,6 +7,7 @@ Applies to migrations here (`migrations/`) and to every SQL query in the codebas
 - The schema is `packages/db/src/schema.ts`. Change it, then `pnpm db:generate` writes the SQL migration into `packages/db/migrations` (with `meta/`); commit both. Apply with `pnpm db:migrate`. Local DB: `pnpm db:start` (container from `compose.yaml`).
 - Forward only: no rollback. A mistake is fixed by a new migration. Never edit or regenerate a migration that has been committed.
 - drizzle-kit asks about renames interactively, and agents cannot answer: write renames by hand with `pnpm db:generate --custom --name=<name>`, as for extensions (`create extension`).
+- Roles, grants and views are not generated either: they are written by hand in a custom migration (`0008_analytics.sql`: the `analytics` views, the `ai_chat_analytics` role created only if missing, since roles belong to the whole server, and `set_config` revoked from `PUBLIC`, which needs a superuser at migration). Its password never goes in a migration: the local container gets `analytics` from `pnpm db:migrate` and the test setup.
 - The one edit allowed in a generated migration before it is committed: `NOT VALID` on a `CHECK` added together with new, empty columns (squawk's `constraint-missing-not-valid`), with a comment saying why. Every existing row passes, new and updated rows are checked all the same; the constraint just stays `convalidated = false`. Example: `0007`.
 - The migrator (`packages/db/src/migrate.ts`) runs all new files in one transaction with `lock_timeout` 5 s and `statement_timeout` 60 s on its connection; files carry no timeouts. squawk (`.squawk.toml`) lints migrations in the pre-commit hook; run `pnpm exec squawk packages/db/migrations/<file>.sql` yourself first.
 - snake_case names, plural table names, `bigint` identity keys, `timestamptz` only.
@@ -27,6 +28,7 @@ Applies to migrations here (`migrations/`) and to every SQL query in the codebas
 - A new `forGroup` method gets a case in `for-group.db.test.ts`; the test fails until it does.
 - Labelling (`src/labeling.ts`, ADR-0014) claims a window, never the group row: every saved message updates `groups.last_message_at`, so a lock there would stop ingestion. One running window per group is enforced by the unique index `chunks_one_running_per_group`; an earlier window is taken over with `for update skip locked`. The model is called with no transaction open; the save checks the lease and replaces only that window's cards and assignments.
 - No RLS: only the server connects, with its own non-superuser role.
+- The answering agent's `sql` tool (`src/analytics.ts`, ADR-0015) connects with `ANALYTICS_DATABASE_URL` as `ai_chat_analytics`, which can only read the `analytics` views; one statement (extended protocol) in a read-only transaction after `SET LOCAL app.group_id`, 3 s timeout, 200 rows. Every view filters by `app.group_id` and shows nothing when it is unset. A new view gets cases in `analytics.db.test.ts`.
 
 ## Tests and environments
 

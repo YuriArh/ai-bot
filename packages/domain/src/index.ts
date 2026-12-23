@@ -8,6 +8,7 @@ export {
   type SearchStore,
   type SearchTarget,
 } from "./answering/search.ts";
+export { SQL_ROWS, SQL_TIMEOUT_MS, type SqlRunner, TOOL_CHARS } from "./answering/tools.ts";
 export { GroupId, MessageId, TgChatId, TgMessageId, TgUserId } from "./ingest/ids.ts";
 export {
   type GroupStore,

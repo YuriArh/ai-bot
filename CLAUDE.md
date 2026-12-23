@@ -25,7 +25,7 @@ pnpm --filter @ai-chat/server exec vitest run src/webhook.test.ts -t "<test name
 pnpm exec hono request /health apps/server/src/app.ts                            # call a route
 ```
 
-Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disable` (Postgres 17, pgvector 0.8.2), set as `DATABASE_URL` in `.env.local`.
+Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disable` (Postgres 17, pgvector 0.8.2), set as `DATABASE_URL` in `.env.local`. The answering agent's `sql` tool logs in as `postgresql://ai_chat_analytics:analytics@127.0.0.1:54322/ai_chat?sslmode=disable`, set as `ANALYTICS_DATABASE_URL` (the local password comes from `pnpm db:migrate`).
 
 ## Layout and conventions
 

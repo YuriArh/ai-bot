@@ -1,5 +1,6 @@
 // Test database helpers (vitest project "db"). Never used by the app.
 import postgres from "postgres";
+import { ANALYTICS_ROLE, LOCAL_ANALYTICS_PASSWORD } from "./analytics.ts";
 import { createDb, type Database } from "./index.ts";
 import { runMigrations } from "./migrate.ts";
 
@@ -16,6 +17,45 @@ export function localDatabaseUrl(name: string): string {
     throw new Error("only the local container may be recreated");
   }
   return url;
+}
+
+/** The `sql` tool's login to a database in the local container (password set by the setup). */
+export function localAnalyticsUrl(name: string): string {
+  const url = new URL(localDatabaseUrl(name));
+  url.username = ANALYTICS_ROLE;
+  url.password = LOCAL_ANALYTICS_PASSWORD;
+  return url.toString();
+}
+
+/**
+ * Makes the analytics role log in with its local password. The role belongs to the whole
+ * container, so every local database shares it, and the packages' test setups run at once: the
+ * password is written only when the login fails, and a setup that loses the race to write it
+ * checks that the winner's write works. A production role gets its password from the hosting.
+ */
+export async function ensureLocalAnalyticsLogin(adminUrl: string): Promise<void> {
+  const name = new URL(adminUrl).pathname.slice(1);
+  if (await canLogIn(localAnalyticsUrl(name))) return;
+  try {
+    await withAdmin(adminUrl, async (admin) => {
+      // Fixed identifier and a fixed local password, not values: sql.unsafe is allowed here.
+      await admin.unsafe(`alter role ${ANALYTICS_ROLE} password '${LOCAL_ANALYTICS_PASSWORD}'`);
+    });
+  } catch (error) {
+    if (!(await canLogIn(localAnalyticsUrl(name)))) throw error;
+  }
+}
+
+async function canLogIn(url: string): Promise<boolean> {
+  const client = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await client`select 1`;
+    return true;
+  } catch {
+    return false;
+  } finally {
+    await client.end();
+  }
 }
 
 /** vitest globalSetup of this package. Each package uses its own database. */
@@ -45,6 +85,7 @@ export async function recreateLocalDatabase(url: string): Promise<void> {
     await admin.end();
   }
   await runMigrations(url);
+  await ensureLocalAnalyticsLogin(url);
 }
 
 /** Creates a local database if it is missing and brings it to the latest migration; keeps data. */
@@ -64,6 +105,16 @@ export async function ensureLocalDatabase(url: string): Promise<void> {
     await admin.end();
   }
   await runMigrations(url);
+  await ensureLocalAnalyticsLogin(url);
+}
+
+async function withAdmin(url: string, f: (admin: postgres.Sql) => Promise<void>): Promise<void> {
+  const admin = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await f(admin);
+  } finally {
+    await admin.end();
+  }
 }
 
 /** A connection to the test database plus a way to empty it between tests. */

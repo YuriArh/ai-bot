@@ -57,6 +57,13 @@
       "when": 1798015255321,
       "tag": "0007_equal_squirrel_girl",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798018490625,
+      "tag": "0008_analytics",
+      "breakpoints": true
     }
   ]
 }

@@ -46,7 +46,8 @@ describe("database boundary", () => {
   });
 
   it("exports only what the server needs, no query handle", () => {
-    expect(Object.keys(db)).toEqual(["createDb"]);
+    // createAnalytics gives the `sql` tool's runner, which takes a group and a query, nothing else.
+    expect(Object.keys(db).sort()).toEqual(["createAnalytics", "createDb"]);
   });
 });
 

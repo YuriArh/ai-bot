@@ -11,6 +11,8 @@ const schema = z
     TELEGRAM_BOT_TOKEN: z.string().min(1).optional(),
     TELEGRAM_WEBHOOK_SECRET: webhookSecret.optional(),
     DATABASE_URL: z.url().optional(),
+    // The answering agent's `sql` tool logs in as its own read-only role (ADR-0015).
+    ANALYTICS_DATABASE_URL: z.url().optional(),
     OPENROUTER_API_KEY: z.string().min(1).optional(),
     // OpenRouter model id for labeling ("vendor/model"); the owner picks it with label:compare.
     LABELING_MODEL: z
