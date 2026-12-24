@@ -49,7 +49,7 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disabl
 
 - Engineering standards (OWASP LLM Top 10, ASVS, RFC 9457, supply chain, logs): `docs/engineering/standards.md`.
 - Claude Code hooks block reading `.env*` and `data/` and bypassing commit checks; Biome formats every edited file; at the end of a turn with uncommitted changes, typecheck and Biome must pass. lefthook runs gitleaks, squawk, `pnpm audit` (when the lockfile changed) and `pnpm check` on `git commit`; if it fails, fix the cause, never skip it.
-- Subagents: `reviewer` (fresh read-only review of a stage, before the commit that closes it) and `docs-checker` (verify a claim about an external API against official docs before relying on it).
+- Subagents: `reviewer` (fresh read-only review of a stage, before the commit that closes it), `docs-checker` (verify a claim about an external API against official docs before relying on it) and `pr-opener` (opens the stage's PR with `gh pr create` from the body file, on haiku at low effort; the main agent never opens a PR itself).
 
 ## Architecture rules (from the plan and ADRs)
 
@@ -65,7 +65,7 @@ Read `docs/plan/bot-system-plan.md` (decisions D1–D54, phases, data model, tes
 
 ## Owner's rules
 
-- Work goes on a branch per stage (`stage/<name>`), never on `main`. Commit there; at the end of the stage write the PR description (what changed, how it was checked, what `reviewer` found, which files to read closely). The owner pushes the branch, the PR is opened with `gh pr create`, and the owner reads the diff and merges it. Agents never push and never merge.
+- Work goes on a branch per stage (`stage/<name>`), never on `main`. Commit there; at the end of the stage write the PR description (what changed, how it was checked, what `reviewer` found, which files to read closely). The owner pushes the branch, `pr-opener` opens the PR, and the owner reads the diff and merges it. Agents never push and never merge.
 
 - Secrets live in `.env.local` (gitignored), put there by the owner; never ask for them in chat. Production keys never enter this checkout.
 - Anything touching real chats, real users or the owner's chat export (`data/`, gitignored) runs only after the owner says «го».
