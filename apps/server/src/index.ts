@@ -7,7 +7,9 @@ import { startServer } from "./server.ts";
 const config = loadConfig();
 const server = await startServer({
   config,
-  network: { telegram: fetch, openRouter: fetch },
+  // grammY on Node signals with the abort-controller polyfill, which Node's fetch rejects; its own
+  // client (node-fetch) accepts it.
+  network: { telegram: undefined, openRouter: fetch },
   clock: realClock,
   log,
   onCrash: () => process.exit(1),

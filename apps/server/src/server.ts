@@ -19,7 +19,8 @@ type Fetch = typeof globalThis.fetch;
 
 export type ServerDeps = {
   config: Config;
-  network: { telegram: Fetch; openRouter: Fetch };
+  /** Telegram: undefined is grammY's own client (see index.ts). */
+  network: { telegram: Fetch | undefined; openRouter: Fetch };
   clock: Clock;
   log: Log;
   onCrash: (error: unknown) => void;
