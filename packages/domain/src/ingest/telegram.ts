@@ -63,3 +63,4 @@ export type TgMessage = z.infer<typeof Message>;
 export type TgChat = z.infer<typeof Chat>;
 export type TgUser = z.infer<typeof User>;
 export type TgChatMember = z.infer<typeof ChatMember>;
+export type TgMemberUpdate = z.infer<typeof ChatMemberUpdated>;

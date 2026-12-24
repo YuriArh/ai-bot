@@ -9,7 +9,8 @@
   },
   "scripts": {
     "typecheck": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "migrate": "tsx --env-file-if-exists=../../.env.local src/migrate-cli.ts"
   },
   "dependencies": {
     "@ai-chat/domain": "workspace:*",

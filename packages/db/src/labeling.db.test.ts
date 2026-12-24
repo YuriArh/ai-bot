@@ -1,5 +1,3 @@
-// Labeling storage against the real database: windows, leases, relabeling, cleanup (ADR-0014).
-
 import {
   type GroupId,
   ingestUpdate,
@@ -45,7 +43,6 @@ async function say(text: string, when: Date, chat: { id: number } = group, extra
   return id;
 }
 
-/** Every new message of the window into one topic, with one decision citing the first of them. */
 function onePlan(
   w: Window,
   opts: { existingId?: number | null; card?: Partial<PlannedCard> } = {},
@@ -161,11 +158,17 @@ describe("saving a window", () => {
     expect(await rows.topics(g)).toMatchObject([{ title: "Поставка" }]);
     expect(await rows.cards(g)).toMatchObject([{ summary: "Берём у Сидорова" }]);
     expect(await rows.assigned(g)).toEqual([{ n: 1 }]);
-    // The same claim saved twice: the second finds the lease gone and writes nothing (test 20).
-    expect(await db.labeling.saveLabeling(w, onePlan(w), meta, at(17))).toBe(false);
-    expect(await rows.cards(g)).toHaveLength(1);
     const [u] = await db.sql`select labeled_messages::int as n from usage where group_id = ${g}`;
     expect(u?.n).toBe(1);
+  });
+
+  it("writes nothing on a second save of the same claim, so two runs make no duplicate cards (test 20)", async () => {
+    const g = await addGroup();
+    await say("берём у Сидорова", at(1));
+    const w = await claimOrFail(at(15));
+    expect(await db.labeling.saveLabeling(w, onePlan(w), meta, at(16))).toBe(true);
+    expect(await db.labeling.saveLabeling(w, onePlan(w), meta, at(17))).toBe(false);
+    expect(await rows.cards(g)).toHaveLength(1);
   });
 
   it("lets a message be saved while its group's window is being labeled", async () => {
@@ -243,11 +246,9 @@ describe("the month's labeling limit (test 17)", () => {
     expect(await claim(at(60))).toBeUndefined();
     expect(await db.forGroup(g).labeledThisMonth(at(60))).toBe(LABELED_PER_GROUP);
     expect(await db.forGroup(g).labeledThisMonth(new Date("2026-11-15T00:00:00Z"))).toBe(0);
-    // Nothing waits as far as /health is concerned: the group is stopped on purpose.
     expect(await db.labeling.oldestWaiting(at(120))).toBeUndefined();
     const nextMonth = new Date("2027-01-01T00:00:00Z");
     expect(await db.forGroup(g).labeledThisMonth(nextMonth)).toBe(0);
-    // A month on, the group sleeps (D47) unless someone asks the bot.
     await db.questions.enqueue(
       { groupId: g, tgUserId: 11, tgChatId: group.id, msgId: 9000, text: "что решили?" },
       nextMonth,
@@ -264,7 +265,6 @@ describe("what /health sees waiting (test 21)", () => {
     await say("берём у Сидорова", at(1));
     await say("да", at(2));
     expect(await db.labeling.oldestWaiting(at(5))).toEqual(at(1));
-    // Retries take the window again and again: its messages still wait from when they were sent.
     const w = await claimOrFail(at(15));
     await db.labeling.failWindow(w, "bad answer", at(25));
     const again = await claimOrFail(at(25));
@@ -336,7 +336,6 @@ describe("retention (test 19)", () => {
     );
     const now = new Date("2027-12-01T11:00:00Z");
     const fresh = await say("новое", new Date("2027-11-30T10:00:00Z"));
-    // A window being labeled now keeps its messages, however old.
     const busy = await say("в работе", at(50));
     await db.sql`update groups set joined_at = ${now} where id = ${g}`;
     const w3 = await claimOrFail(now);
@@ -359,7 +358,6 @@ describe("retention (test 19)", () => {
     expect(q?.n).toBe(0);
     const [w] = await db.sql`select count(*)::int as n from chunks where group_id = ${g}`;
     expect(w?.n).toBe(2); // the cited message's window and the running one stay; the emptied goes
-    // A second run finds nothing more to delete.
     expect(await db.system.deleteExpiredMessages(retentionCutoff(now))).toEqual({
       messages: 0,
       topics: 0,
@@ -398,7 +396,6 @@ describe("labeling again after an edit (test 7)", () => {
     const again = await claimOrFail(at(81));
     expect(again.chunkId).toBe(w1.chunkId);
     expect(again.messages.find((m) => !m.isContext)?.text).toBe("берём у Иванова");
-    // Neither its own card (about to be replaced) nor the later window's is offered as memory.
     expect(again.memory).toEqual([]);
     await db.labeling.saveLabeling(
       again,
@@ -484,7 +481,6 @@ describe("review fixes", () => {
     );
     const again = await claimOrFail(at(141));
     expect(again.chunkId).toBe(w1.chunkId);
-    // Not "Обед" (began later), not "Поставка" (made by this very window): as on its first run.
     expect(again.memory.map((t) => t.title)).toEqual(["Склад"]);
   });
 
@@ -492,7 +488,6 @@ describe("review fixes", () => {
     await addGroup();
     const m1 = await say("берём у Сидорова", at(1));
     const w1 = await claimOrFail(at(15));
-    // Edited at 14 by Telegram's clock, delivered at 16: after the window read the old text.
     await ingestUpdate(
       db.system,
       editedMessage({
@@ -559,7 +554,6 @@ describe("review fixes", () => {
   it("relabels a window when an edit is stored after the window read the message", async () => {
     await addGroup();
     const m1 = await say("берём у Сидорова", at(1));
-    // The edit took its clock reading before the claim, and is written after the claim read.
     const w1 = await claimOrFail(at(15));
     await ingestUpdate(
       db.system,
@@ -664,12 +658,10 @@ describe("review fixes", () => {
     );
     const again = await claimOrFail(at(141));
     expect(again.chunkId).toBe(w1.chunkId);
-    // As it stood before w1: the task open, the decision current.
     expect(again.memory[0]?.cards.map((c) => [c.summary, c.status]).sort()).toEqual([
       ["Берём у Сидорова", null],
       ["Заказать цемент", "open"],
     ]);
-    // w1 now replaces the decision too; w2's later replacement and close still stand.
     const relabel = onePlan(again, { existingId: topic, card: { summary: "Берём у Иванова" } });
     relabel.replaceCards = [{ cardId: decision?.id as number, by: 0 }];
     relabel.closeCards = [task?.id as number];
@@ -718,7 +710,6 @@ describe("review fixes", () => {
     const again = await claimOrFail(at(81));
     expect(again.chunkId).toBe(w1.chunkId);
     await db.labeling.saveLabeling(again, first, meta, at(82));
-    // w1's cards are new rows now; w2 decides again whether it closes and replaces them.
     const next = await claimOrFail(at(83));
     expect(next.chunkId).toBe(w2.chunkId);
     expect(next.memory[0]?.cards.map((c) => [c.summary, c.status]).sort()).toEqual([
@@ -732,7 +723,6 @@ describe("review fixes", () => {
     decided.closeCards = [remadeTask?.id as number];
     decided.replaceCards = [{ cardId: remadeDecision?.id as number, by: 0 }];
     await db.labeling.saveLabeling(next, decided, meta, at(84));
-    // The flag was cleared when w2 was taken: nothing is due any more, now or after the lease.
     expect(await claim(at(85))).toBeUndefined();
     expect(await claim(at(200))).toBeUndefined();
     const after = await rows.cards(g);

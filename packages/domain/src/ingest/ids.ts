@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-// Identifiers that are easy to mix up get their own types. Telegram ids fit in 52 bits,
-// so a JS number holds them exactly.
+// Telegram ids fit in 52 bits, so a JS number holds them exactly.
 
 export const TgChatId = z.number().int().safe().brand<"TgChatId">();
 export type TgChatId = z.infer<typeof TgChatId>;

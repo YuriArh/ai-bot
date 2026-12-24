@@ -1,6 +1,3 @@
-// The answering agent's reads against the real database (D51): test 14 (the person filter),
-// messages around one, the timeline, sources only from the group.
-
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { ann, fixtures, ivan } from "./fixtures.ts";
 import { openTestDb } from "./testing.ts";

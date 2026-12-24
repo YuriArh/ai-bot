@@ -1,6 +1,5 @@
-// pnpm export:import <export folder>: replays a Telegram Desktop JSON export of one chat into the
-// local development database, through the ingestion code. The group is added at its first message,
-// so it is asleep (D47) and the labeling timer leaves it alone until someone asks it something.
+// pnpm export:import <export folder>. The group is added at its first message, so it is asleep
+// (D47) until someone asks it something.
 import { resolve } from "node:path";
 import { createDb } from "@ai-chat/db";
 import { ingestUpdate } from "@ai-chat/domain";

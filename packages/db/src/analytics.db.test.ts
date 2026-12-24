@@ -1,6 +1,3 @@
-// The `sql` tool's isolation (D52, ADR-0015; test 1): the model writes any SELECT it likes, and
-// it still sees only the rows of the group the code set, and changes nothing.
-
 import { type GroupId, ingestUpdate } from "@ai-chat/domain";
 import { botMembership, textMessage } from "@ai-chat/domain/testing";
 import postgres from "postgres";
@@ -42,7 +39,6 @@ const texts = async (query: string) => {
   if (r.kind !== "rows") throw new Error(r.message);
   return r.rows.map((row) => row.text);
 };
-/** Refused, and for the reason given: a syntax error would pass any query and prove nothing. */
 const refused = async (query: string, why: RegExp) => {
   const r = await analytics.run(a, query);
   expect(r, `ran: ${query}`).toMatchObject({ kind: "error", message: expect.stringMatching(why) });
@@ -71,7 +67,6 @@ describe("the sql tool", () => {
       noSetConfig,
     );
     await refused("select set_config('role', 'postgres', true)", noSetConfig);
-    // Commands are not expressions: inside the wrapper they cannot run at all.
     await refused("reset role", /syntax error/);
     await refused(`set local app.group_id = '${b}'`, /syntax error/);
     await refused(
@@ -104,7 +99,6 @@ describe("the sql tool", () => {
       "select 1) as x; delete from public.messages; select * from (select 1",
       /multiple commands/,
     );
-    // The transaction is read-only even for a function that would write.
     await refused("select nextval('public.messages_id_seq')", /read-only|permission denied/);
     const [n] = await db.sql`select count(*)::int as n from messages`;
     expect(n?.n).toBe(5);

@@ -23,11 +23,8 @@ import {
 
 // The candidates of D54: each has a zero-data-retention endpoint with structured output on
 // OpenRouter (checked 2026-12-21).
-// Reasoning is paid and shares the output limit, so it is set per model from what a run showed.
-// Haiku reasons by default and labels badly without it (second run: 2 windows of 7 with "none").
-// DeepSeek labels all windows with none. GLM cannot turn reasoning off ("low" is its least); at
-// its default it spent the whole limit thinking and answered nothing. A model named with
-// --models runs at its own default.
+// Reasoning shares the output limit, so it is set per model from what a run showed: Haiku labels
+// badly without it, DeepSeek well with none, GLM cannot turn it off ("low" is its least).
 const CANDIDATES: { model: string; reasoning?: ReasoningEffort }[] = [
   { model: "anthropic/claude-haiku-5.5" },
   { model: "deepseek/deepseek-v4.1-flash", reasoning: "none" },

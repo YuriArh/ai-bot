@@ -4,7 +4,7 @@ import { type Api, Bot, type BotConfig, type Context } from "grammy";
 import type { Log } from "../log.ts";
 import { noticeText } from "./notice.ts";
 
-/** Work started by an update that must not hold up Telegram's webhook request. */
+/** Work that must not hold up Telegram's webhook request. */
 export class Background {
   readonly #pending = new Set<Promise<void>>();
   readonly #log: Log;
@@ -13,7 +13,6 @@ export class Background {
     this.#log = log;
   }
 
-  /** Starts a task; its failure is logged, never left unhandled. */
   run(name: string, task: () => Promise<void>): void {
     const p = task()
       .catch((error: unknown) => this.#log(`${name}.failed`, { error }))
@@ -21,13 +20,11 @@ export class Background {
     this.#pending.add(p);
   }
 
-  /** Waits for everything started so far (tests, shutdown). */
   async drain(): Promise<void> {
     while (this.#pending.size > 0) await Promise.all(this.#pending);
   }
 }
 
-/** The updates the bot asks Telegram for, by webhook or by polling. */
 export const ALLOWED_UPDATES: ("message" | "edited_message" | "my_chat_member")[] = [
   "message",
   "edited_message",
@@ -44,11 +41,11 @@ export type BotDeps = {
   now: () => Date;
   log: Log;
   background: Background;
-  /** Questions to the bot; without it the bot only stores messages. */
-  answers?: AnswerQueue;
+  answers?: AnswerQueue | undefined;
+  /** Tests replace the network. */
+  fetch?: typeof globalThis.fetch | undefined;
 };
 
-/** Sends `text` as a reply to a message, as plain text without link previews. */
 export function replyIn(api: Api) {
   return async (chatId: number, replyToMsgId: number, text: string) => {
     await api.sendMessage(chatId, text, {
@@ -58,12 +55,12 @@ export function replyIn(api: Api) {
   };
 }
 
-/** The grammY adapter: turns each update into a call of the ingestion use case. */
-export function createBot({ token, botInfo, db, now, log, background, answers }: BotDeps): Bot {
+export function createBot(deps: BotDeps): Bot {
+  const { token, botInfo, db, now, log, background, answers } = deps;
   // Every bot has a username; the notice and the mention of a question need it.
   if (!botInfo.username) throw new Error("getMe returned no username");
   const username: string = botInfo.username;
-  const bot = new Bot(token, { botInfo });
+  const bot = new Bot(token, { botInfo, client: { fetch: deps.fetch } });
 
   bot.on(ALLOWED_UPDATES, async (ctx) => {
     const result = await ingestUpdate(db.system, ctx.update, now());
@@ -92,11 +89,8 @@ export function createBot({ token, botInfo, db, now, log, background, answers }:
 
   const reply = replyIn(bot.api);
 
-  /**
-   * A stored group message addressed to the bot becomes a question (D53). A repeat of an update
-   * (Telegram retries until it gets 200) queues nothing new: the question is unique by its message;
-   * the limit notice goes out only for a message stored the first time.
-   */
+  // D53. Telegram retries an update until it gets 200: the question is unique by its message, and
+  // the limit notice goes out only for a message stored the first time.
   async function takeQuestion(m: NonNullable<Context["message"]>, fresh: boolean) {
     const text = m.text ?? m.caption;
     if (!answers || text === undefined || !m.from) return;

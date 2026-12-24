@@ -6,7 +6,44 @@ Checked against hono.dev docs and `docs/MIGRATION.md` (v4 → v5), read 2026-12-
 
 - Routes are built in `createApp()` (`src/app.ts`) with no side effects: no DB connection, no bot start, no timers. Dependencies (db, bot, clock) come in as arguments; `src/index.ts` wires them and calls `serve()`.
 - One sub-router per area (`health`, `webhook`, `api/groups`, …), each a chained `new Hono().get(...).post(...)`, mounted with chained `.route()`. Chaining keeps the RPC type: `export type AppType = typeof routes`. A handler added without chaining, or a `.then()` chain, loses the type the mini-app client (`hc<AppType>`) relies on.
-- The mini-app API returns `c.json(...)` with explicit statuses (`c.json({ error }, 404)`), not `c.notFound()`, which is untyped.
+- Routes follow the REST rules in the root `AGENTS.md` (resources, methods, status codes). The mini-app API returns `c.json(...)` with explicit statuses, and errors as RFC 9457 problem details (`c.json(problem, 404)` with `application/problem+json`), not `c.notFound()`, which is untyped.
+
+## Example: write routes like this
+
+The owner's model is a small Hono app that reads top down: one sub-router per resource, middleware with `.use()`, each handler a few lines, sub-routers mounted with `.route()`. Ours keeps that shape with the rules of this file: chained (the RPC type), input through `zValidator`, errors as problem details, auth by `initData` instead of basic auth.
+
+```ts
+const NewQuestion = z.object({ text: z.string().min(1).max(1000) });
+const Page = z.object({ cursor: z.string().optional() });
+
+const questions = new Hono<Env>()
+  .get("/", zValidator("query", Page), async (c) => {
+    const page = await c.var.group.questions.list(c.req.valid("query"));
+    return c.json(page, 200);
+  })
+  .post("/", zValidator("json", NewQuestion), async (c) => {
+    const question = await c.var.group.questions.create(c.req.valid("json"));
+    c.header("Location", `${c.req.path}/${question.id}`);
+    return c.json(question, 201);
+  })
+  .get("/:questionId", zValidator("param", QuestionParam), async (c) => {
+    const question = await c.var.group.questions.get(c.req.valid("param").questionId);
+    if (!question) return problem(c, 404, "Question not found");
+    return c.json(question, 200);
+  });
+
+const groups = new Hono<Env>()
+  .use(telegramAuth)
+  .use("/:groupId/*", membership)
+  .route("/:groupId/questions", questions);
+
+const app = new Hono().route("/", health).route("/api/groups", groups);
+app.onError(internalError);
+```
+
+- A handler reads its valid input, calls one store or use case, and returns a status; a rule it needs lives in `@ai-chat/domain`, not in the handler.
+- No conditional spreads (`...(x && { x })`) to pass an optional value: the option's type takes `| undefined` and the value is passed as it is. A spread stays only at a library whose types refuse `undefined` (`packages/llm/src/openrouter.ts`).
+- The wiring reads the same way: `src/server.ts` builds the database, the bot, the queue, the timers and the app in order, one line each, and `src/index.ts` only reads the config and calls it.
 
 ## Input
 
@@ -30,6 +67,7 @@ Checked against hono.dev docs and `docs/MIGRATION.md` (v4 → v5), read 2026-12-
 
 ## Testing and checking
 
-- Tests call `app.request(path, init)` or `testClient(app)` from `hono/testing`, with fakes for db, Telegram and the model. No network.
+- Tests are end to end (root `AGENTS.md`, reverse pyramid), in `*.e2e.test.ts` on the stand `src/test-world.ts`: `startWorld()` runs `startServer()` whole against the test database, with only the Telegram Bot API and OpenRouter faked at the HTTP level (`fetch`) and a clock the test moves (`advance` fires the timers). A test posts updates to the webhook, moves the clock, and checks what leaves: the Bot API calls, the rows, `/health`. No real network.
+- A new scenario goes on the stand; build the app or the bot by hand only for what the stand cannot reach (a database that is down).
 - To try a route by hand: `pnpm exec hono request <path> apps/server/src/app.ts` (see AGENTS.md).
 - Runtime adapter is `@hono/node-server`; v5 needs Node ≥ 22.12 and ESM.

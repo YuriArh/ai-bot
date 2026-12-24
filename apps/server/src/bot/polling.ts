@@ -12,7 +12,7 @@ export type Polling = {
   stop: () => Promise<void>;
 };
 
-/** Long polling for development (D41): bot.start deletes the webhook, then handles updates one at a time. */
+/** D41: bot.start deletes the webhook, then handles updates one at a time. */
 export function startPolling(bot: Bot, log: Log): Polling {
   // grammY's default handler calls bot.stop() on a failure, which confirms the failing update to
   // Telegram, so it is lost. Rethrowing ends the loop without confirming it: Telegram delivers the

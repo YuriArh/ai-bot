@@ -1,6 +1,3 @@
-// The questions table (D53): month limits, repeats, the order of statuses, recovery after a
-// restart (test 18).
-
 import { type GroupId, QUESTIONS_PER_GROUP, QUESTIONS_PER_PERSON } from "@ai-chat/domain";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { fixtures, t0 } from "./fixtures.ts";

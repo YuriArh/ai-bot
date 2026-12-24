@@ -1,15 +1,12 @@
 import { SQL_ROWS, SQL_TIMEOUT_MS, type SqlRunner } from "@ai-chat/domain";
 import postgres from "postgres";
 
-/** The role the model's queries run as (migration 0008); a local container gives it this password. */
+/** Migration 0008. */
 export const ANALYTICS_ROLE = "ai_chat_analytics";
 export const LOCAL_ANALYTICS_PASSWORD = "analytics";
 
-/**
- * The `sql` tool's connection (ADR-0015): its own login role and pool. A query runs in a read-only
- * transaction after `SET LOCAL app.group_id` (the views filter by it), with a statement timeout,
- * as exactly one statement: the extended protocol refuses a second one.
- */
+// ADR-0015: one statement only (the extended protocol refuses a second), in a read-only
+// transaction after `SET LOCAL app.group_id`, which the views filter by.
 export function createAnalytics(analyticsUrl: string): SqlRunner & { close(): Promise<void> } {
   const client = postgres(analyticsUrl, { max: 3, onnotice: () => {} });
   return {

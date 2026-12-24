@@ -1,6 +1,5 @@
-// The label-lab database (tools/label-lab): a scratch database in the local container where
-// candidate models label the same messages side by side, each in its own group. It is kept between
-// runs, so one model can be run again while the others' results stay. Never used by the app.
+// tools/label-lab's scratch database, kept between runs so one model can be run again while the
+// others' results stay.
 import { GroupId } from "@ai-chat/domain";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -43,9 +42,8 @@ export type LabReport = {
 
 export type LabDatabase = Database & {
   report(groupId: GroupId): Promise<LabReport>;
-  /** The group of a Telegram chat id, if that chat was replayed before. */
   groupOfChat(tgChatId: number): Promise<GroupId | undefined>;
-  /** Deletes a group with everything in it, to run its model again from scratch. */
+  /** To run its model again from scratch. */
   dropGroup(groupId: GroupId): Promise<void>;
 };
 

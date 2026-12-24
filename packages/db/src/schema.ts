@@ -20,8 +20,7 @@ import {
 const tgId = (name: string) => bigint(name, { mode: "number" });
 const at = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 
-// A vector is computed after the row is written, so both are null until then; the model is kept
-// with every vector so that vectors of two models are never compared (D31).
+// D31: the model is kept with every vector, so vectors of two models are never compared.
 const embedding = () => vector("embedding", { dimensions: 1024 });
 const embeddingModel = () => text("embedding_model");
 const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
@@ -84,9 +83,8 @@ export const messages = pgTable(
     senderChatTitle: text("sender_chat_title"),
     sentAt: at("sent_at").notNull(),
     editedAt: at("edited_at"),
-    // How many edits were stored: labeling relabels a window that read an older version. A
-    // counter, not a time: an edit can be stored after a window read the message, yet carry an
-    // older time by any clock.
+    // A counter, not a time: an edit can be stored after a window read the message yet carry an
+    // older time.
     editVersion: bigint("edit_version", { mode: "number" }).notNull().default(0),
     text: text("text").notNull(),
     replyToMsgId: tgId("reply_to_msg_id"),
@@ -108,9 +106,7 @@ const groupRef = () =>
     .notNull()
     .references(() => groups.id, { onDelete: "cascade" });
 
-// Labeling (ADR-0014). A window (chunk) is up to 50 new messages labeled by one model call. A
-// message gets its `message_topics` row when a window takes it, and its topic when the window is
-// saved; a message without a row has not been taken yet.
+// ADR-0014. A message without a `message_topics` row has not been taken by a window yet.
 
 export const chunks = pgTable(
   "chunks",
@@ -122,7 +118,6 @@ export const chunks = pgTable(
     // is never written by the first claimer.
     lease: text("lease"),
     leaseUntil: at("lease_until"),
-    // When the messages were read for the current run; an edit after it sends the window back.
     claimedAt: at("claimed_at").notNull(),
     labeledAt: at("labeled_at"),
     attempts: bigint("attempts", { mode: "number" }).notNull().default(0),
@@ -190,7 +185,6 @@ export const messageTopics = pgTable(
     chunkId: bigint("chunk_id", { mode: "number" })
       .notNull()
       .references(() => chunks.id, { onDelete: "cascade" }),
-    // The message's edit_version when the window read it.
     readVersion: bigint("read_version", { mode: "number" }).notNull().default(0),
     // Null until the window is saved; a deleted topic sends its messages back to be labeled.
     topicId: bigint("topic_id", { mode: "number" }).references(() => topics.id, {
@@ -211,7 +205,7 @@ export const cards = pgTable(
     topicId: bigint("topic_id", { mode: "number" })
       .notNull()
       .references(() => topics.id, { onDelete: "cascade" }),
-    // The window that made it: labeling the window again replaces exactly its cards.
+    // Labeling the window again replaces exactly its cards.
     chunkId: bigint("chunk_id", { mode: "number" })
       .notNull()
       .references(() => chunks.id, { onDelete: "cascade" }),
@@ -219,7 +213,7 @@ export const cards = pgTable(
       enum: ["decision", "task", "dispute", "fact", "open_question"],
     }).notNull(),
     summary: text("summary").notNull(),
-    // Telegram user ids of the people it names (for a task: who does it).
+    // Telegram user ids; for a task, who does it.
     people: bigint("people", { mode: "number" }).array().notNull(),
     // Our message ids (`messages.id`): a Telegram message id is unique only inside one chat.
     msgIds: bigint("msg_ids", { mode: "number" }).array().notNull(),
@@ -261,7 +255,6 @@ export const cards = pgTable(
   ],
 );
 
-/** Model spending and work done, per group and UTC day. */
 export const usage = pgTable(
   "usage",
   {
@@ -277,18 +270,13 @@ export const usage = pgTable(
   (t) => [primaryKey({ columns: [t.groupId, t.day] })],
 );
 
-/**
- * A question to the bot (D53): written before it is answered, so a restart finishes it. `sending`
- * is written before the reply goes out; a question found in `sending` after a restart is not sent
- * again (better no answer than two).
- */
+// D53: a question found in `sending` after a restart is not sent again: better no answer than two.
 export const questions = pgTable(
   "questions",
   {
     id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
     groupId: groupRef(),
     tgUserId: tgId("tg_user_id").notNull(),
-    // Where the question was asked, to reply to it: the chat id at that time and the message.
     tgChatId: tgId("tg_chat_id").notNull(),
     msgId: tgId("msg_id").notNull(),
     text: text("text").notNull(),

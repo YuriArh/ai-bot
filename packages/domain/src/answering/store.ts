@@ -1,13 +1,13 @@
 import type { CardType } from "../labeling/window.ts";
 import type { SearchStore } from "./search.ts";
 
-/** Narrows what a tool reads; every field is optional. Times are UTC. */
+/** Times are UTC. */
 export type Filters = {
-  /** A member's Telegram user id, from `list_members`. */
+  /** From `list_members`. */
   person?: number;
   since?: Date;
   until?: Date;
-  /** A section's name, exactly as the group has it. */
+  /** Exactly as the group has it. */
   section?: string;
 };
 
@@ -44,7 +44,7 @@ export type TimelineRow = {
   lastMessageAt: Date;
 };
 
-/** A message cited in an answer, with what a quote and a link need (D35). */
+/** D35. */
 export type SourceRow = {
   id: number;
   authorName: string;
@@ -54,9 +54,8 @@ export type SourceRow = {
   msgId: number;
 };
 
-/** One group's reads for the answering agent; the database adapter implements it in `forGroup`. */
 export interface AnsweringStore extends SearchStore {
-  /** Current cards (not replaced), newest first unless `oldest`. */
+  /** Not replaced; newest first unless `oldest`. */
   cards(
     q: Filters & {
       type?: CardType;
@@ -65,19 +64,18 @@ export interface AnsweringStore extends SearchStore {
       limit: number;
     },
   ): Promise<{ total: number; rows: CardRow[] }>;
-  /** Messages around one (`before` and `after` of it), or in a period, oldest first. */
+  /** Oldest first. */
   messages(
     q:
       | { around: number; before: number; after: number; person?: number }
       | (Filters & { limit: number; newest?: boolean }),
   ): Promise<MessageRow[]>;
   members(): Promise<MemberRow[]>;
-  /** The chat's current title, for a personal reply. */
   title(): Promise<string | null>;
-  /** Topics that had messages in the period, in the order they started. */
+  /** In the order they started. */
   timeline(q: Filters & { limit: number }): Promise<TimelineRow[]>;
-  /** Messages labeled in the calendar month (UTC) of `now`, for the labeling limit (D7). */
+  /** D7: the UTC calendar month of `now`. */
   labeledThisMonth(now: Date): Promise<number>;
-  /** Those of the ids that are messages of this group. */
+  /** Only messages of this group. */
   sources(ids: number[]): Promise<SourceRow[]>;
 }

@@ -11,76 +11,67 @@ import {
 import type { Background } from "./bot/bot.ts";
 import type { Log } from "./log.ts";
 
-export const PURGE_EVERY_MS = 60 * 60 * 1000;
+const PURGE_EVERY_MS = 60 * 60 * 1000;
 
-/** Hourly: deletes groups removed 7 or more days ago. Runs once at start too. Returns a stop. */
-export function startPurge(deps: {
+/** Runs `tick` every `ms` until the returned stop is called. */
+export type Every = (ms: number, tick: () => void) => () => void;
+
+export const realTimers: Every = (ms, tick) => {
+  const timer = setInterval(tick, ms);
+  return () => clearInterval(timer);
+};
+
+export type JobDeps = {
   db: Database;
   now: () => Date;
   log: Log;
   background: Background;
-}): () => void {
-  const { db, now, log, background } = deps;
+  every: Every;
+};
+
+/** Hourly, and once at start. */
+export function startPurge(deps: JobDeps): () => void {
+  const { db, now, log, background, every } = deps;
   const tick = () =>
     background.run("purge", async () => {
       const count = await db.system.purgeRemovedBefore(expiryCutoff(now()));
       if (count > 0) log("groups.purged", { count });
     });
   tick();
-  const timer = setInterval(tick, PURGE_EVERY_MS);
-  return () => clearInterval(timer);
+  return every(PURGE_EVERY_MS, tick);
 }
 
-/** `/health`: false while a labeled group's work has waited more than an hour (D31, Р5). */
+/** D59: false while a labeled group's work has waited more than an hour. */
 export function labelingHealth(db: Database, now: () => Date): () => Promise<boolean> {
   return async () => !labelingIsBehind(await db.labeling.oldestWaiting(now()), now());
 }
 
-export const RETAIN_EVERY_MS = 24 * 60 * 60 * 1000;
+const RETAIN_EVERY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * Daily: deletes messages older than 12 months that no card cites, the topics left empty, and old
- * questions (D8, D31). Runs once at start too. Returns a stop.
- */
-export function startRetention(deps: {
-  db: Database;
-  now: () => Date;
-  log: Log;
-  background: Background;
-}): () => void {
-  const { db, now, log, background } = deps;
+/** Daily, and once at start (D8, D59). */
+export function startRetention(deps: JobDeps): () => void {
+  const { db, now, log, background, every } = deps;
   const tick = () =>
     background.run("retention", async () => {
       const r = await db.system.deleteExpiredMessages(retentionCutoff(now()));
       if (r.messages + r.topics + r.questions > 0) log("retention.deleted", r);
     });
   tick();
-  const timer = setInterval(tick, RETAIN_EVERY_MS);
-  return () => clearInterval(timer);
+  return every(RETAIN_EVERY_MS, tick);
 }
 
-export const LABEL_EVERY_MS = 60 * 1000;
-/** Windows labeled per tick at most, so one busy group cannot hold the timer for long. */
-export const WINDOWS_PER_TICK = 20;
+const LABEL_EVERY_MS = 60 * 1000;
+/** So one busy group cannot hold the timer for long. */
+const WINDOWS_PER_TICK = 20;
 
-/** Embedding calls per tick at most, after the windows. */
-export const EMBED_BATCHES_PER_TICK = 20;
+const EMBED_BATCHES_PER_TICK = 20;
 
-/**
- * Every minute: labels the windows that are due, one after another, until none is left; then
- * computes the vectors of the topics and cards that lack one (D50). A failed embedding call is
- * logged and asked again on the next tick. A tick that finds the previous one still running does
- * nothing. Returns a stop.
- */
-export function startLabeling(deps: {
-  db: Database;
-  model: LabelingModel;
-  embedder: Embedder;
-  now: () => Date;
-  log: Log;
-  background: Background;
-}): () => void {
-  const { db, model, embedder, now, log, background } = deps;
+// Every minute (D50): windows first, then vectors. A tick that finds the previous one still
+// running does nothing.
+export function startLabeling(
+  deps: JobDeps & { model: LabelingModel; embedder: Embedder },
+): () => void {
+  const { db, model, embedder, now, log, background, every } = deps;
   let busy = false;
   const tick = () => {
     if (busy) return;
@@ -103,6 +94,5 @@ export function startLabeling(deps: {
     });
   };
   tick();
-  const timer = setInterval(tick, LABEL_EVERY_MS);
-  return () => clearInterval(timer);
+  return every(LABEL_EVERY_MS, tick);
 }

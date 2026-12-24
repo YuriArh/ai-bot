@@ -7,21 +7,17 @@ import { renderAnswer } from "./reply.ts";
 import type { AnsweringStore } from "./store.ts";
 import type { SqlRunner } from "./tools.ts";
 
-/** Questions a person may ask in one group per calendar month (UTC), on top of the group's (D53). */
+/** Per calendar month (UTC), on top of the group's limit (D53). */
 export const QUESTIONS_PER_PERSON = 30;
-/** Questions per group per calendar month (UTC) (D7). */
+/** Per calendar month (UTC), D7. */
 export const QUESTIONS_PER_GROUP = 100;
-/** Questions answered at once in the whole process (D53). */
 export const ANSWERING_AT_ONCE = 3;
 
 export const LIMIT_TEXT =
   "Лимит вопросов в этом месяце исчерпан: 30 на человека и 100 на группу. Он обнулится 1-го числа.";
 export const FAILED_TEXT = "Не получилось ответить. Попробуйте спросить ещё раз позже.";
 
-/**
- * The question in a group message addressed to the bot (D53, D57): a mention `@bot …` or a reply
- * to one of the bot's messages. There are no commands: everything is a question.
- */
+// D57: no commands; a mention `@bot …` or a reply to the bot is a question.
 export function questionOf(
   m: { text: string; replyToBot: boolean },
   botUsername: string,
@@ -41,12 +37,8 @@ export type Question = {
   text: string;
 };
 
-/** The `questions` table (D53); the database adapter implements it. */
 export interface QuestionStore {
-  /**
-   * Writes a question as waiting unless the asker or the group is over the month's limit.
-   * A repeat of the same message returns `duplicate`.
-   */
+  /** A repeat of the same message is a `duplicate`, even past the limit. */
   enqueue(
     q: Omit<Question, "id">,
     now: Date,
@@ -59,15 +51,11 @@ export interface QuestionStore {
   sending(id: number, reply: string): Promise<void>;
   done(id: number, now: Date): Promise<void>;
   fail(id: number, error: string, now: Date): Promise<void>;
-  /**
-   * After a restart: questions left in `sending` are failed (their reply may have gone out), and
-   * those `waiting` or `running` are returned, oldest first, to be answered.
-   */
+  /** Fails those left in `sending` (their reply may have gone out); returns the rest, oldest first. */
   recover(now: Date): Promise<Question[]>;
   recordUsage(groupId: GroupId, usage: ModelUsage, now: Date): Promise<void>;
 }
 
-/** Sends a reply to a message in a chat; the Telegram adapter implements it. */
 export type Reply = (chatId: number, replyToMsgId: number, text: string) => Promise<void>;
 
 export type AnswerDeps = {
@@ -78,15 +66,12 @@ export type AnswerDeps = {
   model: AnswerModel;
   reply: Reply;
   now: () => Date;
-  /** Called once per answered question, with numbers only (no text): the server logs it. */
+  /** Numbers only, never text. */
   answered?: (q: Question, a: Pick<Answer, "kind" | "trace">) => void;
 };
 
-/**
- * Answers one queued question and replies to it once: the reply text is written as `sending`
- * before it is sent, so a crash after that never sends it twice. Where the reply goes is the
- * question's own chat and message; nothing the model writes changes it.
- */
+// The reply is written as `sending` before it goes out, so a crash never sends it twice. It goes
+// to the question's own chat and message, whatever the model writes.
 export async function handleQuestion(
   deps: AnswerDeps,
   q: Question,
@@ -131,13 +116,11 @@ export async function handleQuestion(
   return answer.kind;
 }
 
-/** The answer, with a note under it once the group's labeling stopped for the month (test 17). */
 async function withLimitNote(store: AnsweringStore, a: Answer, now: Date): Promise<string> {
   if (!isOverLabelingLimit(await store.labeledThisMonth(now))) return renderAnswer(a, now);
   return renderAnswer(a, now, `\n\n${LABELING_LIMIT_NOTE}`);
 }
 
-/** Runs queued questions, at most `ANSWERING_AT_ONCE` at a time, in the order they came. */
 export class AnswerQueue {
   readonly #deps: AnswerDeps;
   readonly #onError: (q: Question, error: unknown) => void;
@@ -155,7 +138,6 @@ export class AnswerQueue {
     this.#next();
   }
 
-  /** Resolves when nothing is waiting or running (tests, shutdown). */
   drained(): Promise<void> {
     if (this.#running === 0 && this.#waiting.length === 0) return Promise.resolve();
     return new Promise((resolve) => this.#idle.push(resolve));

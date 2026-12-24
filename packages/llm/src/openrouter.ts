@@ -2,12 +2,9 @@ import { createOpenRouter, type OpenRouterProviderOptions } from "@openrouter/ai
 
 type Reasoning = NonNullable<OpenRouterProviderOptions["reasoning"]>;
 
-/**
- * The only way this codebase reaches a model provider. Every request is routed only to providers
- * that neither store nor train on the data, and that support every parameter sent (a provider
- * that would ignore the JSON schema is skipped, not used).
- */
-export function openRouter(apiKey: string, fetch?: typeof globalThis.fetch) {
+// Every request goes only to providers that neither store nor train on the data and support every
+// parameter sent, so one that would ignore the JSON schema is skipped.
+export function openRouter(apiKey: string, fetch?: typeof globalThis.fetch | undefined) {
   const provider = createOpenRouter({ apiKey, compatibility: "strict", ...(fetch && { fetch }) });
   const privacy = { data_collection: "deny" as const, zdr: true, require_parameters: true };
   const routing = { provider: privacy, usage: { include: true } };
