@@ -46,7 +46,7 @@ pnpm workspace with Turborepo. Packages are consumed as TypeScript source; nothi
 
 ## Getting started
 
-Requires Node 22.12+, pnpm 12 and Docker.
+Requires Node 26.15+ (`.nvmrc`), pnpm 12 and Docker.
 
 ```sh
 pnpm install

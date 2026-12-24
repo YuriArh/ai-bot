@@ -1,1 +1,7 @@
-export { type Config, loadConfig } from "./config.ts";
+export {
+  type Config,
+  loadConfig,
+  loadDatabaseUrl,
+  loadOpenRouterKey,
+  type Updates,
+} from "./config.ts";

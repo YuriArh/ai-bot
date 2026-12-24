@@ -1,4 +1,4 @@
-import type { BotInfo } from "./bot/bot.ts";
+import type { BotInfo } from "../telegram/bot.ts";
 
 export const botInfo: BotInfo = {
   id: 99,

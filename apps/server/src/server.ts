@@ -1,137 +1,81 @@
-import { createAnalytics, createDb, type Database } from "@ai-chat/db";
-import { AnswerQueue } from "@ai-chat/domain";
-import { answerModel, embedder, labelingModel, type ReasoningEffort } from "@ai-chat/llm";
-import { Api, type Bot } from "grammy";
+import { createAnalytics, createDb } from "@ai-chat/db";
+import type { AnswerQueue } from "@ai-chat/domain";
+import type { Config } from "@ai-chat/env";
+import { Api } from "grammy";
 import { createApp } from "./app.ts";
-import { Background, createBot, replyIn } from "./bot/bot.ts";
-import {
-  type Every,
-  type JobDeps,
-  labelingHealth,
-  startLabeling,
-  startPurge,
-  startRetention,
-} from "./jobs.ts";
+import { Background } from "./background.ts";
+import { type Clock, repeat } from "./clock.ts";
+import { labelAndEmbed, labelingHealth } from "./jobs/labeling.ts";
+import { deleteExpiredMessages, purgeRemovedGroups } from "./jobs/retention.ts";
 import type { Log } from "./log.ts";
+import { openRouterModels } from "./models.ts";
+import { answerQueue } from "./telegram/answers.ts";
+import { createBot } from "./telegram/bot.ts";
+import { questionTaker } from "./telegram/questions.ts";
+import { replyIn } from "./telegram/reply.ts";
+import { receiveUpdates } from "./telegram/updates.ts";
 
-type Fetch = typeof globalThis.fetch | undefined;
-type Stop = () => Promise<void> | void;
+type Fetch = typeof globalThis.fetch;
 
-export type ServerOptions = {
-  telegram: { token: string; webhookSecret?: string | undefined; fetch?: Fetch };
-  databaseUrl: string;
-  analyticsUrl?: string | undefined;
-  openRouter?: OpenRouterOptions | undefined;
-  now: () => Date;
-  every: Every;
+export type ServerDeps = {
+  config: Config;
+  network: { telegram: Fetch; openRouter: Fetch };
+  clock: Clock;
   log: Log;
+  onCrash: (error: unknown) => void;
 };
 
-type OpenRouterOptions = {
-  apiKey: string;
-  labelingModel?: string | undefined;
-  reasoning?: ReasoningEffort | undefined;
-  answerModel?: string | undefined;
-  fetch?: Fetch;
-};
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 
-export type Server = {
-  app: ReturnType<typeof createApp>;
-  bot: Bot;
-  db: Database;
-  /** Resolves once no background work and no question is in flight. */
-  idle(): Promise<void>;
-  stop(): Promise<void>;
-};
+export async function startServer({ config, network, clock, log, onCrash }: ServerDeps) {
+  // A start that fails half way closes what it opened; a start that succeeds hands it all to stop.
+  await using opened = new AsyncDisposableStack();
+  const db = createDb(config.databaseUrl);
+  opened.defer(() => db.close());
+  const analytics = createAnalytics(config.analyticsUrl);
+  opened.defer(() => analytics.close());
 
-// Everything the process runs, with the network, the clock and the timers passed in, so tests
-// drive it end to end.
-export async function startServer(o: ServerOptions): Promise<Server> {
-  const { now, log, every } = o;
-  const db = createDb(o.databaseUrl);
+  const models = openRouterModels(config.openRouter, network.openRouter);
+  const telegram = new Api(config.telegram.token, { fetch: network.telegram });
+  const reply = replyIn(telegram);
   const background = new Background(log);
-  const stops: Stop[] = [];
+  const answers = answerQueue({ db, analytics, models, reply, clock, log });
+  const idle = () => settle(background, answers);
+  opened.defer(idle);
 
-  const api = new Api(o.telegram.token, { fetch: o.telegram.fetch });
-  const botInfo = await api.getMe();
-  const answers = answerQueue(o, db, api, stops);
+  const botInfo = await telegram.getMe();
+  const takeQuestion = questionTaker({ db, answers, botInfo, reply, background, clock, log });
   const bot = createBot({
-    token: o.telegram.token,
+    token: config.telegram.token,
     botInfo,
     db,
-    now,
+    clock,
     log,
     background,
-    answers,
-    fetch: o.telegram.fetch,
+    takeQuestion,
+    fetch: network.telegram,
   });
-  if (answers) for (const q of await db.questions.recover(now())) answers.push(q);
+  for (const q of await db.questions.recover(clock.now())) answers.push(q);
+  const updates = receiveUpdates(config.telegram.updates, bot, log, onCrash);
+  opened.defer(updates.stop);
 
-  const jobs: JobDeps = { db, now, log, background, every };
-  stops.push(startPurge(jobs), startRetention(jobs), ...labeling(o.openRouter, jobs));
+  const every = repeat(clock, background);
+  opened.defer(every(HOUR, "purge", purgeRemovedGroups({ db, clock, log })));
+  opened.defer(every(DAY, "retention", deleteExpiredMessages({ db, clock, log })));
+  opened.defer(every(MINUTE, "labeling", labelAndEmbed({ db, models, clock, log })));
 
-  const secret = o.telegram.webhookSecret;
-  const app = createApp({
-    log,
-    healthy: labelingHealth(db, now),
-    webhook: secret ? { bot, secret } : undefined,
-  });
-
-  const idle = async () => {
-    await background.drain();
-    await answers?.drained();
-    await background.drain();
-  };
-  const stop = async () => {
-    for (const s of stops) await s();
-    await idle();
-    await db.close();
-  };
-  return { app, bot, db, idle, stop };
+  const app = createApp({ log, healthy: labelingHealth(db, clock), telegram: updates.routes });
+  const running = opened.move();
+  return { app, idle, stop: () => running.disposeAsync() };
 }
 
-function answerQueue(o: ServerOptions, db: Database, api: Api, stops: Stop[]) {
-  const r = o.openRouter;
-  if (!r?.answerModel || !o.analyticsUrl) {
-    o.log("answering.disabled", {
-      reason: "OPENROUTER_API_KEY, ANSWER_MODEL or ANALYTICS_DATABASE_URL missing",
-    });
-    return undefined;
-  }
-  const analytics = createAnalytics(o.analyticsUrl);
-  const queue = new AnswerQueue(
-    {
-      questions: db.questions,
-      store: (groupId) => db.forGroup(groupId),
-      sql: analytics,
-      embedder: embedder({ apiKey: r.apiKey, fetch: r.fetch }),
-      model: answerModel({ apiKey: r.apiKey, model: r.answerModel, fetch: r.fetch }),
-      reply: replyIn(api),
-      now: o.now,
-      answered: (q, a) =>
-        o.log("question.answered", { groupId: q.groupId, reason: a.kind, ...a.trace }),
-    },
-    (q, error) => o.log("question.failed", { groupId: q.groupId, error }),
-  );
-  stops.push(
-    () => queue.drained(),
-    () => analytics.close(),
-  );
-  return queue;
-}
+export type Server = Awaited<ReturnType<typeof startServer>>;
 
-function labeling(r: OpenRouterOptions | undefined, jobs: JobDeps): Stop[] {
-  if (!r?.labelingModel) {
-    jobs.log("labeling.disabled", { reason: "OPENROUTER_API_KEY or LABELING_MODEL missing" });
-    return [];
-  }
-  const model = labelingModel({
-    apiKey: r.apiKey,
-    model: r.labelingModel,
-    reasoning: r.reasoning,
-    fetch: r.fetch,
-  });
-  return [
-    startLabeling({ ...jobs, model, embedder: embedder({ apiKey: r.apiKey, fetch: r.fetch }) }),
-  ];
+/** No background work and no question in flight. */
+async function settle(background: Background, answers: AnswerQueue) {
+  await background.drain();
+  await answers.drained();
+  await background.drain();
 }

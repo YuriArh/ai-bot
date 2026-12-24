@@ -1,18 +1,17 @@
 import { createDb } from "@ai-chat/db";
 import { botMembership } from "@ai-chat/domain/testing";
 import { describe, expect, it } from "vitest";
-import { createApp } from "./app.ts";
-import { Background, createBot } from "./bot/bot.ts";
-import { botInfo } from "./test-bot.ts";
+import { createApp } from "../app.ts";
+import { Background } from "../background.ts";
+import { realClock } from "../clock.ts";
+import { createBot } from "../telegram/bot.ts";
+import { receiveUpdates } from "../telegram/updates.ts";
+import { botInfo } from "../testing/bot-info.ts";
 
 const secret = "s".repeat(40);
 const now = new Date("2026-12-20T10:00:00Z");
 
 describe("POST /telegram/webhook", () => {
-  it("is not mounted without a secret", async () => {
-    expect((await createApp().request("/telegram/webhook", { method: "POST" })).status).toBe(404);
-  });
-
   it("answers 500 while the database is down, so Telegram retries", async () => {
     const db = createDb("postgresql://postgres:postgres@127.0.0.1:1/none?connect_timeout=1");
     const log = () => {};
@@ -20,11 +19,13 @@ describe("POST /telegram/webhook", () => {
       token: "123:fake",
       botInfo,
       db,
-      now: () => now,
+      clock: { ...realClock, now: () => now },
       log,
       background: new Background(log),
+      takeQuestion: async () => {},
     });
-    const app = createApp({ webhook: { bot, secret }, log });
+    const updates = receiveUpdates({ kind: "webhook", secret }, bot, log, () => {});
+    const app = createApp({ log, healthy: async () => true, telegram: updates.routes });
     const update = botMembership({
       chat: { id: -4001 },
       by: { id: 11 },

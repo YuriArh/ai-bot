@@ -3,11 +3,11 @@
 import { localAnalyticsUrl, openTestDb, testDatabaseUrl } from "@ai-chat/db/testing";
 import { EMBEDDING_DIMENSIONS, type LabelingAnswer } from "@ai-chat/domain";
 import type { ReasoningEffort } from "@ai-chat/llm";
-import type { Every } from "./jobs.ts";
-import { formatLog, type Log } from "./log.ts";
-import { type Server, startServer } from "./server.ts";
-import { botInfo } from "./test-bot.ts";
-import { TEST_DATABASE } from "./test-setup.ts";
+import type { Clock } from "../clock.ts";
+import { formatLog, type Log } from "../log.ts";
+import { type Server, startServer } from "../server.ts";
+import { botInfo } from "./bot-info.ts";
+import { TEST_DATABASE } from "./setup.ts";
 
 const SECRET = "s".repeat(40);
 
@@ -44,7 +44,7 @@ export async function startWorld(opts: {
 }) {
   let clock = opts.at.getTime();
   const timers = new Set<{ ms: number; tick: () => void; next: number }>();
-  const every: Every = (ms, tick) => {
+  const every: Clock["every"] = (ms, tick) => {
     const timer = { ms, tick, next: clock + ms };
     timers.add(timer);
     return () => timers.delete(timer);
@@ -55,19 +55,22 @@ export async function startWorld(opts: {
   const models = { label: noLabeling, answer: noAnswer, ...opts.models };
   const openRouter = fakeOpenRouter(models);
   const server = await startServer({
-    telegram: { token: "123:fake", webhookSecret: SECRET, fetch: telegram.fetch },
-    databaseUrl: testDatabaseUrl(TEST_DATABASE),
-    analyticsUrl: localAnalyticsUrl(TEST_DATABASE),
-    openRouter: {
-      apiKey: "k",
-      labelingModel: "vendor/labeler",
-      reasoning: opts.reasoning,
-      answerModel: "vendor/answerer",
-      fetch: openRouter.fetch,
+    config: {
+      port: 0,
+      telegram: { token: "123:fake", updates: { kind: "webhook", secret: SECRET } },
+      databaseUrl: testDatabaseUrl(TEST_DATABASE),
+      analyticsUrl: localAnalyticsUrl(TEST_DATABASE),
+      openRouter: {
+        apiKey: "k",
+        labelingModel: "vendor/labeler",
+        reasoning: opts.reasoning,
+        answerModel: "vendor/answerer",
+      },
     },
-    now: () => new Date(clock),
-    every,
+    network: { telegram: telegram.fetch, openRouter: openRouter.fetch },
+    clock: { now: () => new Date(clock), every },
     log,
+    onCrash: (error) => log("crash", { error }),
   });
   await server.idle();
 

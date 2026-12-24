@@ -43,7 +43,15 @@ app.onError(internalError);
 
 - A handler reads its valid input, calls one store or use case, and returns a status; a rule it needs lives in `@ai-chat/domain`, not in the handler.
 - No conditional spreads (`...(x && { x })`) to pass an optional value: the option's type takes `| undefined` and the value is passed as it is. A spread stays only at a library whose types refuse `undefined` (`packages/llm/src/openrouter.ts`).
-- The wiring reads the same way: `src/server.ts` builds the database, the bot, the queue, the timers and the app in order, one line each, and `src/index.ts` only reads the config and calls it.
+- The wiring reads the same way: `src/server.ts` builds the database, the bot, the queue, the timers and the app in order, one line each, and `src/index.ts` only reads the config, calls it and serves it.
+
+## Layout of src
+
+- `index.ts` the process (config, `serve()`, signals); `server.ts` the composition root `startServer()`; `app.ts` the routes and `AppType`.
+- Folders by adapter, not by context (the contexts live in `packages/domain`): `telegram/` (bot, questions, answer queue, webhook or polling), `jobs/` (what the timers run, plain async functions), `http/` (route groups and errors), `testing/` (the stand), `e2e/` (the tests).
+- Everything the server opens is deferred on one `AsyncDisposableStack` in `startServer`, right after it is opened; `stop()` disposes it in reverse. No `stops` arrays passed around, no hand-written shutdown order.
+- Timers go through `repeat(clock, background)` (`clock.ts`): it runs the task at once, then every period, and skips a tick while the last run is going. A job never touches timers.
+- The config is complete or the process does not start: no optional dependency, no "disabled" mode. Webhook or polling is the `Updates` union from `@ai-chat/env` (D41).
 
 ## Input
 
@@ -67,7 +75,7 @@ app.onError(internalError);
 
 ## Testing and checking
 
-- Tests are end to end (root `AGENTS.md`, reverse pyramid), in `*.e2e.test.ts` on the stand `src/test-world.ts`: `startWorld()` runs `startServer()` whole against the test database, with only the Telegram Bot API and OpenRouter faked at the HTTP level (`fetch`) and a clock the test moves (`advance` fires the timers). A test posts updates to the webhook, moves the clock, and checks what leaves: the Bot API calls, the rows, `/health`. No real network.
+- Tests are end to end (root `AGENTS.md`, reverse pyramid), in `src/e2e/` on the stand `src/testing/world.ts`: `startWorld()` runs `startServer()` whole against the test database, with only the Telegram Bot API and OpenRouter faked at the HTTP level (`fetch`) and a clock the test moves (`advance` fires the timers). A test posts updates to the webhook, moves the clock, and checks what leaves: the Bot API calls, the rows, `/health`. No real network.
 - A new scenario goes on the stand; build the app or the bot by hand only for what the stand cannot reach (a database that is down).
 - To try a route by hand: `pnpm exec hono request <path> apps/server/src/app.ts` (see AGENTS.md).
-- Runtime adapter is `@hono/node-server`; v5 needs Node ≥ 22.12 and ESM.
+- Runtime adapter is `@hono/node-server`; the repo runs on Node 26 (`.nvmrc`), ESM.

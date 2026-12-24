@@ -1,8 +1,10 @@
 import { textMessage } from "@ai-chat/domain/testing";
 import { Bot } from "grammy";
+import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { startPolling } from "./bot/polling.ts";
-import { botInfo } from "./test-bot.ts";
+import { botInfo } from "../testing/bot-info.ts";
+import { startPolling } from "./polling.ts";
+import { receiveUpdates } from "./updates.ts";
 
 const update = textMessage({
   chat: { id: -4001 },
@@ -73,5 +75,15 @@ describe("long polling", () => {
     release();
     await stopped;
     expect(finished).toBe(true);
+  });
+
+  it("mounts no webhook route while polling (D41)", async () => {
+    const { bot } = setup(async () => {});
+    const updates = receiveUpdates({ kind: "polling" }, bot, silent, silent);
+    const res = await new Hono().route("/telegram", updates.routes).request("/telegram/webhook", {
+      method: "POST",
+    });
+    await updates.stop();
+    expect(res.status).toBe(404);
   });
 });

@@ -3,15 +3,14 @@
 import { resolve } from "node:path";
 import { createDb } from "@ai-chat/db";
 import { ingestUpdate } from "@ai-chat/domain";
-import { loadConfig } from "@ai-chat/env";
+import { loadDatabaseUrl } from "@ai-chat/env";
 import { readExport, sentAt, talk, toUpdates } from "./telegram-export.ts";
 
 const arg = process.argv[2];
 if (!arg) throw new Error("usage: pnpm export:import <export folder>");
 // pnpm runs the script in this package; a relative path means the folder the owner typed it in.
 const folder = resolve(process.env.INIT_CWD ?? process.cwd(), arg);
-const url = loadConfig().DATABASE_URL;
-if (!url) throw new Error("DATABASE_URL is not set");
+const url = loadDatabaseUrl();
 const host = new URL(url).hostname;
 if (!["127.0.0.1", "localhost"].includes(host)) throw new Error("only a local database is filled");
 
