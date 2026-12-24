@@ -151,7 +151,10 @@ function fakeTelegram(
   return { fetch, calls };
 }
 
-const usage = { prompt_tokens: 100, completion_tokens: 10, total_tokens: 110, cost: 0.001 };
+export const CHAT_COST_USD = 0.001;
+export const EMBEDDING_COST_USD = 0.00000012;
+
+const usage = { prompt_tokens: 100, completion_tokens: 10, total_tokens: 110, cost: CHAT_COST_USD };
 
 function fakeOpenRouter(models: Models) {
   const requests: ChatRequest[] = [];
@@ -183,7 +186,7 @@ function embeddings(input: string[]) {
     object: "list",
     model: "baai/bge-m3",
     data: input.map((_, index) => ({ object: "embedding", embedding: vector, index })),
-    usage: { prompt_tokens: input.length, total_tokens: input.length, cost: 0 },
+    usage: { prompt_tokens: input.length, total_tokens: input.length, cost: EMBEDDING_COST_USD },
   });
 }
 

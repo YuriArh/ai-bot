@@ -158,10 +158,17 @@ describe("saving a window", () => {
     expect(await rows.topics(g)).toMatchObject([{ title: "Поставка" }]);
     expect(await rows.cards(g)).toMatchObject([{ summary: "Берём у Сидорова" }]);
     expect(await rows.assigned(g)).toEqual([{ n: 1 }]);
-    expect(await db.labeling.saveLabeling(w, onePlan(w), meta, at(17))).toBe(false);
-    expect(await rows.cards(g)).toHaveLength(1);
     const [u] = await db.sql`select labeled_messages::int as n from usage where group_id = ${g}`;
     expect(u?.n).toBe(1);
+  });
+
+  it("writes nothing on a second save of the same claim, so two runs make no duplicate cards (test 20)", async () => {
+    const g = await addGroup();
+    await say("берём у Сидорова", at(1));
+    const w = await claimOrFail(at(15));
+    expect(await db.labeling.saveLabeling(w, onePlan(w), meta, at(16))).toBe(true);
+    expect(await db.labeling.saveLabeling(w, onePlan(w), meta, at(17))).toBe(false);
+    expect(await rows.cards(g)).toHaveLength(1);
   });
 
   it("lets a message be saved while its group's window is being labeled", async () => {

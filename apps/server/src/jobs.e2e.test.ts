@@ -2,7 +2,7 @@ import type { LabelingAnswer } from "@ai-chat/domain";
 import { botMembership, textMessage } from "@ai-chat/domain/testing";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { botInfo } from "./test-bot.ts";
-import { startWorld, testDb, type World } from "./test-world.ts";
+import { CHAT_COST_USD, EMBEDDING_COST_USD, startWorld, testDb, type World } from "./test-world.ts";
 
 const t0 = new Date("2026-12-20T10:00:00Z");
 const group = { id: -4002 };
@@ -66,6 +66,8 @@ describe("the labeling timer", () => {
     expect(world.logs).toContainEqual(
       expect.objectContaining({ event: "embedding.saved", asked: 1, saved: 1 }),
     );
+    const [usage] = await testDb.sql`select cost_usd from usage`;
+    expect(usage?.cost_usd).toBeCloseTo(CHAT_COST_USD + EMBEDDING_COST_USD, 10);
   });
 
   it("does not ask again at once after a rejected answer: retries in 10 minutes, then in an hour, then gives up", async () => {
@@ -76,6 +78,8 @@ describe("the labeling timer", () => {
     expect(labelingCalls()).toHaveLength(1);
     await world.advance(10 * minute);
     expect(labelingCalls()).toHaveLength(2);
+    const [failed] = await testDb.sql`select retry_at from chunks`;
+    expect(failed?.retry_at).toEqual(new Date(world.now().getTime() + hour));
     await world.advance(hour);
     expect(labelingCalls()).toHaveLength(3);
     await world.advance(day);

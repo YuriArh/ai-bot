@@ -42,7 +42,10 @@ describe("updates from Telegram", () => {
 
   it("test 8: sends the notice once, after the webhook answer, naming the bot and not the private chat", async () => {
     world = await startWorld({ at: t0 });
-    expect((await world.post(added())).status).toBe(200);
+    const res = await world.deliver(added());
+    expect(res.status).toBe(200);
+    expect(world.telegram).toEqual([]);
+    await world.server.idle();
     expect((await world.post(added())).status).toBe(200);
     expect(world.telegram).toEqual([
       { method: "sendMessage", payload: { chat_id: -4001, text: noticeText("dev_bot") } },

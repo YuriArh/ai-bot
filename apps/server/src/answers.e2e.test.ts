@@ -128,6 +128,9 @@ describe("questions in the group", () => {
       new RegExp(`https://t\\.me/c/5001/${decided.message.message_id}$`),
     );
     expect(await statuses()).toEqual(["done"]);
+    expect(world.logs).toContainEqual(
+      expect.objectContaining({ event: "question.answered", searches: 1, ranks: [1] }),
+    );
   });
 
   it("marks the answer as sending before it goes out, so a restart never sends it twice (D53)", async () => {

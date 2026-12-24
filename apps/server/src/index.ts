@@ -21,14 +21,14 @@ async function start(): Promise<{ app: ReturnType<typeof createApp>; stop(): Pro
     telegram: { token, webhookSecret: production ? config.TELEGRAM_WEBHOOK_SECRET : undefined },
     databaseUrl,
     analyticsUrl: config.ANALYTICS_DATABASE_URL,
-    ...(config.OPENROUTER_API_KEY && {
-      openRouter: {
-        apiKey: config.OPENROUTER_API_KEY,
-        labelingModel: config.LABELING_MODEL,
-        reasoning: config.LABELING_REASONING,
-        answerModel: config.ANSWER_MODEL,
-      },
-    }),
+    openRouter: config.OPENROUTER_API_KEY
+      ? {
+          apiKey: config.OPENROUTER_API_KEY,
+          labelingModel: config.LABELING_MODEL,
+          reasoning: config.LABELING_REASONING,
+          answerModel: config.ANSWER_MODEL,
+        }
+      : undefined,
     now: () => new Date(),
     every: realTimers,
     log,
