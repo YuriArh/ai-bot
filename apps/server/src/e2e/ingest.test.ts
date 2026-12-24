@@ -1,8 +1,8 @@
 import { botMembership, editedMessage, textMessage } from "@ai-chat/domain/testing";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { noticeText } from "./bot/notice.ts";
-import { botInfo } from "./test-bot.ts";
-import { startWorld, testDb, type World } from "./test-world.ts";
+import { noticeText } from "../telegram/notice.ts";
+import { botInfo } from "../testing/bot-info.ts";
+import { startWorld, testDb, type World } from "../testing/world.ts";
 
 const t0 = new Date("2026-12-20T10:00:00Z");
 const group = { id: -4001 };

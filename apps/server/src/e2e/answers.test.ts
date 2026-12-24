@@ -8,7 +8,7 @@ import {
 } from "@ai-chat/domain";
 import { botMembership, textMessage } from "@ai-chat/domain/testing";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { botInfo } from "./test-bot.ts";
+import { botInfo } from "../testing/bot-info.ts";
 import {
   type ChatRequest,
   type ModelReply,
@@ -16,7 +16,7 @@ import {
   startWorld,
   testDb,
   type World,
-} from "./test-world.ts";
+} from "../testing/world.ts";
 
 const t0 = new Date("2026-12-20T10:00:00Z");
 const group = { id: -1000000005001, type: "supergroup" as const };

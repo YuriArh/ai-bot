@@ -22,7 +22,7 @@ pnpm db:generate / db:migrate                    # drizzle-kit migration from th
 pnpm db:studio                                   # Drizzle Studio on the local DB (https://local.drizzle.studio)
 pnpm export:import <export folder>               # Telegram Desktop JSON export of one chat -> local dev DB (sleeping group)
 pnpm label:compare <export folder> [--go]        # price estimate; with --go (owner's «го») 3 models label it -> compare.html beside the export
-pnpm --filter @ai-chat/server exec vitest run src/webhook.test.ts -t "<test name>"   # one test
+pnpm --filter @ai-chat/server exec vitest run src/e2e/webhook.test.ts -t "<test name>"   # one test
 pnpm exec hono request /health apps/server/src/app.ts                            # call a route
 ```
 

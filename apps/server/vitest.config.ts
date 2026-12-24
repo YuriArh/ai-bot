@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    globalSetup: ["./src/test-setup.ts"],
+    globalSetup: ["./src/testing/setup.ts"],
     // The end-to-end tests share one database and empty it between tests.
     fileParallelism: false,
     // `pnpm coverage`: what the end-to-end tests reach, across the packages they run.

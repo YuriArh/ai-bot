@@ -1,8 +1,14 @@
 import type { LabelingAnswer } from "@ai-chat/domain";
 import { botMembership, textMessage } from "@ai-chat/domain/testing";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { botInfo } from "./test-bot.ts";
-import { CHAT_COST_USD, EMBEDDING_COST_USD, startWorld, testDb, type World } from "./test-world.ts";
+import { botInfo } from "../testing/bot-info.ts";
+import {
+  CHAT_COST_USD,
+  EMBEDDING_COST_USD,
+  startWorld,
+  testDb,
+  type World,
+} from "../testing/world.ts";
 
 const t0 = new Date("2026-12-20T10:00:00Z");
 const group = { id: -4002 };

@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { openLabDb } from "@ai-chat/db/lab";
 import { ingestUpdate, LABELING_PROMPT_VERSION, labelNextWindow } from "@ai-chat/domain";
-import { loadConfig } from "@ai-chat/env";
+import { loadOpenRouterKey } from "@ai-chat/env";
 import { labelingModel, type ReasoningEffort } from "@ai-chat/llm";
 import { estimate, parsePrices } from "./estimate.ts";
 import { type ModelRun, renderCompare } from "./report.ts";
@@ -84,8 +84,7 @@ if (!values.go) {
   process.exit(0);
 }
 
-const apiKey = loadConfig().OPENROUTER_API_KEY;
-if (!apiKey) throw new Error("OPENROUTER_API_KEY is not set");
+const apiKey = loadOpenRouterKey();
 const lab = await openLabDb();
 // Each model labels its own copy of the chat, under a chat id fixed by the model's place in the
 // list, so a later run finds and replaces only the models it runs; the others' results stay.
@@ -105,7 +104,7 @@ try {
     }
     if (!groupId) throw new Error("the export replay did not create a group");
     const reasoning = effortOf(model);
-    const llm = labelingModel({ apiKey, model, ...(reasoning && { reasoning }) });
+    const llm = labelingModel({ apiKey, model, reasoning });
     for (;;) {
       const r = await labelNextWindow(lab.labeling, llm, () => new Date());
       if (r.kind === "idle") break;
