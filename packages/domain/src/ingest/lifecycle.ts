@@ -17,6 +17,16 @@ export function expiryCutoff(now: Date): Date {
   return new Date(now.getTime() - KEEP_AFTER_REMOVAL_MS);
 }
 
+/** Messages are kept this many months (D8), except those a card cites (D31, Р2). */
+export const KEEP_MESSAGES_MONTHS = 12;
+
+/** Messages sent before this moment are past their retention. */
+export function retentionCutoff(now: Date): Date {
+  const cutoff = new Date(now);
+  cutoff.setUTCMonth(cutoff.getUTCMonth() - KEEP_MESSAGES_MONTHS);
+  return cutoff;
+}
+
 /**
  * What to do when the bot is added to a chat it already has a group for. A group removed less than 7 days ago comes back
  * with its history; an expired one is replaced by a new group, even if the hourly purge has not

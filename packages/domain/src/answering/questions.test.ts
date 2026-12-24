@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GroupId } from "../ingest/ids.ts";
+import { LABELED_PER_GROUP, LABELING_LIMIT_NOTE } from "../labeling/limit.ts";
 import { AnswerFailed, type AnswerModel } from "./agent.ts";
 import {
   type AnswerDeps,
@@ -45,7 +46,7 @@ const question: Question = {
 };
 
 /** Records every write and reply, in order. */
-function fakes(model: AnswerModel, opts: { failReply?: boolean } = {}) {
+function fakes(model: AnswerModel, opts: { failReply?: boolean; labeled?: number } = {}) {
   const events: string[] = [];
   const questions: QuestionStore = {
     async enqueue() {
@@ -87,6 +88,9 @@ function fakes(model: AnswerModel, opts: { failReply?: boolean } = {}) {
     async sources() {
       return [];
     },
+    async labeledThisMonth() {
+      return opts.labeled ?? 0;
+    },
   } as unknown as AnsweringStore;
   const deps: AnswerDeps = {
     questions,
@@ -120,6 +124,16 @@ describe("answering a queued question", () => {
       `reply -5/7: ${NOT_FOUND_TEXT}`,
       "done 1",
     ]);
+  });
+
+  it("notes under the answer that labeling stopped once the group is over its limit (test 17)", async () => {
+    const under = fakes(answering("x"), { labeled: LABELED_PER_GROUP - 1 });
+    await handleQuestion(under.deps, question);
+    expect(under.events).toContain(`reply -5/7: ${NOT_FOUND_TEXT}`);
+
+    const over = fakes(answering("x"), { labeled: LABELED_PER_GROUP });
+    await handleQuestion(over.deps, question);
+    expect(over.events).toContain(`reply -5/7: ${NOT_FOUND_TEXT}\n\n${LABELING_LIMIT_NOTE}`);
   });
 
   it("replies once, to the question, whatever the messages ask the bot to do (test 16)", async () => {

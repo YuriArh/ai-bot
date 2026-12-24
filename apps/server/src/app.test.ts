@@ -7,4 +7,10 @@ describe("GET /health", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: "ok" });
   });
+
+  it("answers 503 bad while the check fails", async () => {
+    const res = await createApp({ healthy: async () => false }).request("/health");
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ status: "bad", reason: "labeling is behind" });
+  });
 });

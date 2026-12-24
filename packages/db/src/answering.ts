@@ -9,6 +9,7 @@ import type {
 import { sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { cardFilter, messageFilter, topicFilter } from "./filters.ts";
+import { labeledInMonth } from "./labeling.ts";
 import type * as schema from "./schema.ts";
 import { searchStore } from "./search.ts";
 
@@ -121,6 +122,13 @@ export function answeringStore(db: Db, groupId: GroupId): AnsweringStore {
         sql`select title from groups where id = ${groupId}`,
       );
       return row?.title ?? null;
+    },
+
+    async labeledThisMonth(now) {
+      const [row] = await db.execute<{ n: string }>(
+        sql`select ${labeledInMonth(groupId, now)} as n`,
+      );
+      return Number(row?.n ?? 0);
     },
 
     async members() {

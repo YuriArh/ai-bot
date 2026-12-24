@@ -3,6 +3,7 @@ import {
   ACTIVE_MS,
   type CardType,
   GroupId,
+  LABELED_PER_GROUP,
   type LabelingStore,
   LEASE_MS,
   MEMORY_CARDS_PER_TOPIC,
@@ -17,7 +18,7 @@ import {
   type Window,
   type WindowMessage,
 } from "@ai-chat/domain";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type * as schema from "./schema.ts";
 import {
@@ -245,17 +246,56 @@ export function labelingStore(db: Db): LabelingStore {
         calls: 1,
       });
     },
+
+    async oldestWaiting(now) {
+      // Labeling is behind when it stands still, not when a backlog is being worked through: per
+      // group, work waits from the later of its oldest waiting message (untaken, or in a window
+      // not done) and the group's last progress: a saved window, the question that woke it
+      // (D47), or the 1st after last month's limit (D7). A window given up after its last retry
+      // waits from its first message whatever else the group does: only the owner can unstick it.
+      const month = `${now.toISOString().slice(0, 7)}-01`;
+      const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+      const [row] = await db.execute<{ at: string | null }>(sql`
+        select min(least(
+          greatest(w.first_at,
+            (select max(c.labeled_at) from chunks c where c.group_id = g.id),
+            (select min(q.created_at) from questions q where q.group_id = g.id
+              and q.created_at > ${ms(now, -ACTIVE_MS)}::timestamptz),
+            case when ${labeledInMonth(sql`g.id`, lastMonth)} >= ${LABELED_PER_GROUP}
+              then ${month}::timestamptz end),
+          w.given_up_at)) as at
+        from groups g
+        cross join lateral (
+          select
+            min(m.sent_at) filter (where c.retry_at is not null or c.status is distinct from 'failed')
+              as first_at,
+            min(m.sent_at) filter (where c.status = 'failed' and c.retry_at is null) as given_up_at
+          from messages m
+          left join message_topics mt on mt.message_id = m.id
+          left join chunks c on c.id = mt.chunk_id
+          where m.group_id = g.id and (mt.message_id is null or c.status <> 'done')) w
+        where ${activeGroup(now)} and coalesce(w.first_at, w.given_up_at) is not null`);
+      return row?.at ? new Date(row.at) : undefined;
+    },
   };
 }
 
 type Claimed = { chunkId: number; groupId: GroupId; lease: string; attempts: number };
 
+/** Messages labeled in the group in the calendar month (UTC) of `now`, from `usage` (D7). */
+export const labeledInMonth = (groupId: SQL | GroupId, now: Date) =>
+  sql`(select coalesce(sum(u.labeled_messages), 0) from usage u
+    where u.group_id = ${groupId} and u.day >= ${`${now.toISOString().slice(0, 7)}-01`}::date
+      and u.day < ${`${now.toISOString().slice(0, 7)}-01`}::date + interval '1 month')`;
+
 // D47: a group is labeled while the bot joined less than 14 days ago or someone asked it a
-// question in the last 14 days; a sleeping group catches up after its first question.
+// question in the last 14 days; a sleeping group catches up after its first question. A group over
+// the month's labeling limit (D7) waits for the next month, its edits and retries too.
 const activeGroup = (now: Date) =>
   sql`g.status = 'active' and (g.joined_at > ${ms(now, -ACTIVE_MS)}::timestamptz
     or exists (select 1 from questions q where q.group_id = g.id
-      and q.created_at > ${ms(now, -ACTIVE_MS)}::timestamptz))`;
+      and q.created_at > ${ms(now, -ACTIVE_MS)}::timestamptz))
+    and ${labeledInMonth(sql`g.id`, now)} < ${LABELED_PER_GROUP}`;
 
 /**
  * An earlier window to run again, first found wins: its lease ran out (the process stopped

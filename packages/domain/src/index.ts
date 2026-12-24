@@ -63,7 +63,7 @@ export {
   ingestUpdate,
   type StoredGroup,
 } from "./ingest/ingest.ts";
-export { expiryCutoff } from "./ingest/lifecycle.ts";
+export { expiryCutoff, KEEP_MESSAGES_MONTHS, retentionCutoff } from "./ingest/lifecycle.ts";
 export type { GroupChat, IncomingMessage, Person } from "./ingest/normalize.ts";
 export type { LabelingPlan, PlannedCard, PlannedTopic } from "./labeling/check.ts";
 export {
@@ -83,6 +83,13 @@ export {
   labelNextWindow,
   type ModelUsage,
 } from "./labeling/label-window.ts";
+export {
+  isOverLabelingLimit,
+  LABELED_PER_GROUP,
+  LABELING_LAG_MS,
+  LABELING_LIMIT_NOTE,
+  labelingIsBehind,
+} from "./labeling/limit.ts";
 export { LABELING_INSTRUCTIONS, LABELING_PROMPT_VERSION } from "./labeling/prompt.ts";
 export { LabelingAnswer } from "./labeling/schema.ts";
 export {

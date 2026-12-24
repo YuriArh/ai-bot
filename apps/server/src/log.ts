@@ -11,6 +11,9 @@ type Fields = {
   toolCalls?: number;
   searches?: number;
   ranks?: (number | null)[];
+  messages?: number;
+  topics?: number;
+  questions?: number;
 };
 
 export type Log = (event: string, fields?: Fields) => void;

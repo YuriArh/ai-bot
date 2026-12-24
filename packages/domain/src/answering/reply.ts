@@ -40,18 +40,21 @@ function fit(text: string, tail: string): string {
   return `${text.length > room ? `${text.slice(0, room - 1)}…` : text}${tail}`;
 }
 
-/** The reply as plain text (D58): sources only under an answer about the chat. */
-export function renderAnswer(a: AnswerReply, now: Date): string {
+/**
+ * The reply as plain text (D58): sources only under an answer about the chat; `note` goes last,
+ * under everything, and is never cut.
+ */
+export function renderAnswer(a: AnswerReply, now: Date, note = ""): string {
   switch (a.kind) {
     case "not-found":
-      return NOT_FOUND_TEXT;
+      return `${NOT_FOUND_TEXT}${note}`;
     case "talk":
-      return fit(a.text, "");
+      return fit(a.text, note);
     case "knowledge":
-      return fit(a.text, `\n\n${KNOWLEDGE_NOTE}`);
+      return fit(a.text, `\n\n${KNOWLEDGE_NOTE}${note}`);
     case "answer": {
       const lines = a.sources.map((s) => quote(s, now));
-      return fit(a.text, lines.length > 0 ? `\n\n${lines.join("\n")}` : "");
+      return fit(a.text, `${lines.length > 0 ? `\n\n${lines.join("\n")}` : ""}${note}`);
     }
   }
 }

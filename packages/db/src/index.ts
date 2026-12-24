@@ -33,6 +33,14 @@ export interface SystemStore extends IngestStore {
   claimWelcome(id: GroupId, now: Date): Promise<boolean>;
   /** Deletes removed groups (with their members and messages) removed at or before `cutoff`. */
   purgeRemovedBefore(cutoff: Date): Promise<number>;
+  /**
+   * Retention (D8, D31 Р2): deletes messages sent before `cutoff` that no card of their group
+   * cites and no window is labeling right now, then the topics and windows left with no message and no card, and questions asked
+   * before `cutoff`.
+   */
+  deleteExpiredMessages(
+    cutoff: Date,
+  ): Promise<{ messages: number; topics: number; questions: number }>;
 }
 
 export type Database = {
@@ -246,6 +254,33 @@ function systemStore(db: Db, forGroup: (id: GroupId) => GroupStore): SystemStore
         .where(and(eq(groups.status, "removed"), lte(groups.removedAt, cutoff)))
         .returning({ id: groups.id });
       return rows.length;
+    },
+
+    async deleteExpiredMessages(cutoff) {
+      const at = cutoff.toISOString();
+      return db.transaction(async (tx) => {
+        const gone = await tx.execute(sql`
+          delete from messages m where m.sent_at < ${at}::timestamptz
+            and not exists (select 1 from cards c
+              where c.group_id = m.group_id and m.id = any(c.msg_ids))
+            and not exists (select 1 from message_topics mt join chunks k on k.id = mt.chunk_id
+              where mt.message_id = m.id and k.status = 'running')`);
+        // A topic keeps its cards: a card may cite only messages that sit in other topics.
+        const empty = await tx.execute(sql`
+          delete from topics t
+          where not exists (select 1 from message_topics mt where mt.topic_id = t.id)
+            and not exists (select 1 from cards c where c.topic_id = t.id)`);
+        // A window left without messages would be claimed again and fail on every tick; one
+        // with a card keeps a message (a card cites a new message of its window), so it stays.
+        await tx.execute(sql`
+          delete from chunks c where c.status <> 'running'
+            and not exists (select 1 from message_topics mt where mt.chunk_id = c.id)
+            and not exists (select 1 from cards k where k.chunk_id = c.id)`);
+        const asked = await tx.execute(
+          sql`delete from questions where created_at < ${at}::timestamptz`,
+        );
+        return { messages: gone.count, topics: empty.count, questions: asked.count };
+      });
     },
   };
 }

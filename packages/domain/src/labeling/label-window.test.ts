@@ -81,6 +81,7 @@ function fakes(
     failWindow: async (_w, error, retryAt) =>
       void log.push(`fail ${retryAt?.toISOString() ?? "never"} ${error}`),
     recordUsage: async () => void log.push("usage"),
+    oldestWaiting: async () => undefined,
   };
   return { model, store, calls, log };
 }

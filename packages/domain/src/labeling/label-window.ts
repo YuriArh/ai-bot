@@ -42,6 +42,13 @@ export interface LabelingStore {
   /** Releases the window as failed; it is retried at `retryAt`, or never when null. */
   failWindow(w: Window, error: string, retryAt: Date | null): Promise<void>;
   recordUsage(groupId: GroupId, usage: ModelUsage, now: Date): Promise<void>;
+  /**
+   * For `/health` (D31, Р5), over groups that are labeled (D47) and under the month's limit: the
+   * earliest moment from which a group's work has waited with no progress. Per group, the later of
+   * its oldest waiting message (untaken, or in a window not done) and its last progress (a saved
+   * window, the question that woke it, the 1st after last month's limit). None if nothing waits.
+   */
+  oldestWaiting(now: Date): Promise<Date | undefined>;
 }
 
 export type LabelingResult =

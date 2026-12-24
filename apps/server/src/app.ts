@@ -4,6 +4,8 @@ import { HTTPException } from "hono/http-exception";
 import type { Log } from "./log.ts";
 
 export type AppDeps = {
+  /** True while the service is healthy; `/health` answers 503 otherwise. Without it, always ok. */
+  healthy?: () => Promise<boolean>;
   /** The Telegram webhook is mounted only with a bot and its secret: no secret, no route. */
   webhook?: { bot: Bot; secret: string };
   log?: Log;
@@ -11,7 +13,12 @@ export type AppDeps = {
 
 /** HTTP routes. Built without side effects so tests can call app.request(). */
 export function createApp(deps: AppDeps = {}) {
-  const health = new Hono().get("/health", (c) => c.json({ status: "ok" }));
+  // Staygreen checks the body (D31, Р5): "bad" while labeling is behind by more than an hour.
+  const health = new Hono().get("/health", async (c) =>
+    !deps.healthy || (await deps.healthy())
+      ? c.json({ status: "ok" as const })
+      : c.json({ status: "bad" as const, reason: "labeling is behind" }, 503),
+  );
   const app = new Hono().route("/", health);
 
   if (deps.webhook) {

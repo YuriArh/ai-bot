@@ -76,6 +76,8 @@ export interface AnsweringStore extends SearchStore {
   title(): Promise<string | null>;
   /** Topics that had messages in the period, in the order they started. */
   timeline(q: Filters & { limit: number }): Promise<TimelineRow[]>;
+  /** Messages labeled in the calendar month (UTC) of `now`, for the labeling limit (D7). */
+  labeledThisMonth(now: Date): Promise<number>;
   /** Those of the ids that are messages of this group. */
   sources(ids: number[]): Promise<SourceRow[]>;
 }

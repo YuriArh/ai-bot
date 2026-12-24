@@ -68,6 +68,8 @@ const calls: Record<
   },
   members: (a) => a.members(),
   title: (a) => a.title(),
+  // Group B labeled 500 messages this month; group A labeled none.
+  labeledThisMonth: async (a) => expect(await a.labeledThisMonth(at)).toBe(0),
   timeline: (a) => a.timeline({ limit: 10 }),
   sources: (a) => a.sources([1, 2, 3]),
   search: async (a) => {
@@ -93,6 +95,7 @@ describe("forGroup isolation", () => {
     const b = db.forGroup(groupB);
     await b.upsertMember(ann, at);
     await b.saveMessage(msg(-2, 1, "сообщение группы B"));
+    await db.sql`insert into usage (group_id, day, labeled_messages) values (${groupB}, '2026-12-20', 500)`;
   });
 
   it("has a case for every method", () => {

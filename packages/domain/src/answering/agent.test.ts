@@ -56,6 +56,9 @@ function fakeStore(reads: string[] = []): AnsweringStore {
     async timeline() {
       return [];
     },
+    async labeledThisMonth() {
+      return 0;
+    },
     async title() {
       return "Стройка";
     },
@@ -322,5 +325,15 @@ describe("the reply", () => {
     );
     expect(text.length).toBeLessThanOrEqual(TELEGRAM_TEXT);
     expect(text).toMatch(/«берём»$/);
+  });
+
+  it("keeps a note under the sources whole when the text is cut", () => {
+    const text = renderAnswer(
+      { kind: "answer", text: "а".repeat(5000), sources: [source(2, "берём")], counted: false },
+      sentAt,
+      "\n\nnote",
+    );
+    expect(text.length).toBeLessThanOrEqual(TELEGRAM_TEXT);
+    expect(text).toMatch(/«берём»\n\nnote$/);
   });
 });

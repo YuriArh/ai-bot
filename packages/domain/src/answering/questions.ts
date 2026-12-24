@@ -1,6 +1,7 @@
 import type { GroupId } from "../ingest/ids.ts";
 import type { Embedder } from "../labeling/embed.ts";
 import type { ModelUsage } from "../labeling/label-window.ts";
+import { isOverLabelingLimit, LABELING_LIMIT_NOTE } from "../labeling/limit.ts";
 import { type Answer, AnswerFailed, type AnswerModel, answerQuestion } from "./agent.ts";
 import { renderAnswer } from "./reply.ts";
 import type { AnsweringStore } from "./store.ts";
@@ -113,7 +114,7 @@ export async function handleQuestion(
       for (const u of error.usage) await questions.recordUsage(q.groupId, u, now());
     }
   }
-  const text = answer ? renderAnswer(answer, now()) : FAILED_TEXT;
+  const text = answer ? await withLimitNote(deps.store(q.groupId), answer, now()) : FAILED_TEXT;
   await questions.sending(q.id, text);
   try {
     await deps.reply(q.tgChatId, q.msgId, text);
@@ -128,6 +129,12 @@ export async function handleQuestion(
   await questions.done(q.id, now());
   deps.answered?.(q, answer);
   return answer.kind;
+}
+
+/** The answer, with a note under it once the group's labeling stopped for the month (test 17). */
+async function withLimitNote(store: AnsweringStore, a: Answer, now: Date): Promise<string> {
+  if (!isOverLabelingLimit(await store.labeledThisMonth(now))) return renderAnswer(a, now);
+  return renderAnswer(a, now, `\n\n${LABELING_LIMIT_NOTE}`);
 }
 
 /** Runs queued questions, at most `ANSWERING_AT_ONCE` at a time, in the order they came. */

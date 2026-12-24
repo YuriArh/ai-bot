@@ -3,8 +3,10 @@
 import {
   type GroupId,
   ingestUpdate,
+  LABELED_PER_GROUP,
   type LabelingPlan,
   type PlannedCard,
+  retentionCutoff,
   type Window,
 } from "@ai-chat/domain";
 import { botMembership, editedMessage, migration, textMessage } from "@ai-chat/domain/testing";
@@ -218,6 +220,151 @@ describe("saving a window", () => {
     expect(again).toMatchObject({ chunkId: w.chunkId, attempts: 1 });
     await db.labeling.failWindow(again, "bad answer", null);
     expect(await claim(at(10_000))).toBeUndefined();
+  });
+});
+
+describe("the month's labeling limit (test 17)", () => {
+  it("opens no window in a group over 20 000 labeled messages until the next month", async () => {
+    const g = await addGroup();
+    await say("берём у Сидорова", at(1));
+    await db.sql`insert into usage (group_id, day, labeled_messages)
+      values (${g}, '2026-11-30', ${LABELED_PER_GROUP}), (${g}, '2026-12-01', ${LABELED_PER_GROUP - 1})`;
+    expect(await claim(at(15))).toBeDefined();
+  });
+
+  it("stops at the limit, edits and retries too, and starts again on the 1st", async () => {
+    const g = await addGroup();
+    await say("берём у Сидорова", at(1));
+    const w = await claimOrFail(at(15));
+    await db.labeling.failWindow(w, "bad answer", at(25));
+    await say("ещё", at(30));
+    await db.sql`insert into usage (group_id, day, labeled_messages)
+      values (${g}, '2026-12-01', ${LABELED_PER_GROUP})`;
+    expect(await claim(at(60))).toBeUndefined();
+    expect(await db.forGroup(g).labeledThisMonth(at(60))).toBe(LABELED_PER_GROUP);
+    expect(await db.forGroup(g).labeledThisMonth(new Date("2026-11-15T00:00:00Z"))).toBe(0);
+    // Nothing waits as far as /health is concerned: the group is stopped on purpose.
+    expect(await db.labeling.oldestWaiting(at(120))).toBeUndefined();
+    const nextMonth = new Date("2027-01-01T00:00:00Z");
+    expect(await db.forGroup(g).labeledThisMonth(nextMonth)).toBe(0);
+    // A month on, the group sleeps (D47) unless someone asks the bot.
+    await db.questions.enqueue(
+      { groupId: g, tgUserId: 11, tgChatId: group.id, msgId: 9000, text: "что решили?" },
+      nextMonth,
+    );
+    expect(await claim(nextMonth)).toMatchObject({ chunkId: w.chunkId });
+  });
+});
+
+describe("what /health sees waiting (test 21)", () => {
+  it("is nothing without groups, then the oldest waiting message, taken or not", async () => {
+    expect(await db.labeling.oldestWaiting(at(0))).toBeUndefined();
+    const g = await addGroup();
+    expect(await db.labeling.oldestWaiting(at(1))).toBeUndefined();
+    await say("берём у Сидорова", at(1));
+    await say("да", at(2));
+    expect(await db.labeling.oldestWaiting(at(5))).toEqual(at(1));
+    // Retries take the window again and again: its messages still wait from when they were sent.
+    const w = await claimOrFail(at(15));
+    await db.labeling.failWindow(w, "bad answer", at(25));
+    const again = await claimOrFail(at(25));
+    await db.labeling.failWindow(again, "bad answer", null);
+    expect(await db.labeling.oldestWaiting(at(200))).toEqual(at(1));
+    await db.sql`update chunks set status = 'done', retry_at = null where group_id = ${g}`;
+    expect(await db.labeling.oldestWaiting(at(200))).toBeUndefined();
+  });
+
+  it("keeps a given-up window waiting from its first message while later windows are saved", async () => {
+    await addGroup();
+    await say("берём у Сидорова", at(1));
+    const w = await claimOrFail(at(15));
+    await db.labeling.failWindow(w, "bad answer", null);
+    await say("ещё", at(20));
+    const next = await claimOrFail(at(35));
+    await db.labeling.saveLabeling(next, onePlan(next), meta, at(36));
+    expect(await db.labeling.oldestWaiting(at(37))).toEqual(at(1));
+  });
+
+  it("counts a backlog being worked through from the last saved window", async () => {
+    await addGroup();
+    for (let i = 0; i < 120; i++) await say(`сообщение ${i}`, at(1));
+    const w = await claimOrFail(at(100));
+    expect(await db.labeling.oldestWaiting(at(101))).toEqual(at(1));
+    await db.labeling.saveLabeling(w, onePlan(w), meta, at(102));
+    expect(await db.labeling.oldestWaiting(at(103))).toEqual(at(102));
+  });
+
+  it("ignores a group that is not labeled (D47), and counts its backlog from the waking question", async () => {
+    const g = await addGroup(group, at(-15 * 24 * 60));
+    await say("привет", at(1));
+    expect(await db.labeling.oldestWaiting(at(120))).toBeUndefined();
+    await db.questions.enqueue(
+      { groupId: g, tgUserId: 11, tgChatId: group.id, msgId: 9000, text: "что решили?" },
+      at(120),
+    );
+    expect(await db.labeling.oldestWaiting(at(121))).toEqual(at(120));
+  });
+
+  it("counts the backlog of a group let go on the 1st from the 1st", async () => {
+    const g = await addGroup();
+    await say("берём у Сидорова", at(1));
+    await db.sql`insert into usage (group_id, day, labeled_messages)
+      values (${g}, '2026-12-01', ${LABELED_PER_GROUP})`;
+    const nextMonth = new Date("2027-01-01T00:00:00Z");
+    await db.questions.enqueue(
+      { groupId: g, tgUserId: 11, tgChatId: group.id, msgId: 9000, text: "что решили?" },
+      at(2),
+    );
+    await db.sql`update groups set joined_at = ${nextMonth} where id = ${g}`;
+    expect(await db.labeling.oldestWaiting(new Date("2027-01-01T00:05:00Z"))).toEqual(nextMonth);
+  });
+});
+
+describe("retention (test 19)", () => {
+  it("deletes messages older than 12 months unless a card cites them, then empty topics", async () => {
+    const g = await addGroup();
+    const cited = await say("берём у Сидорова", at(1));
+    await say("ок", at(2));
+    const w1 = await claimOrFail(at(15));
+    await db.labeling.saveLabeling(w1, onePlan(w1), meta, at(16));
+    await say("погода хорошая", at(20));
+    const w2 = await claimOrFail(at(35));
+    await db.labeling.saveLabeling(w2, { ...onePlan(w2), cards: [] }, meta, at(36));
+    await db.questions.enqueue(
+      { groupId: g, tgUserId: 11, tgChatId: group.id, msgId: 9000, text: "что решили?" },
+      at(40),
+    );
+    const now = new Date("2027-12-01T11:00:00Z");
+    const fresh = await say("новое", new Date("2027-11-30T10:00:00Z"));
+    // A window being labeled now keeps its messages, however old.
+    const busy = await say("в работе", at(50));
+    await db.sql`update groups set joined_at = ${now} where id = ${g}`;
+    const w3 = await claimOrFail(now);
+    expect(w3.messages.filter((m) => !m.isContext).map((m) => m.text)).toEqual([
+      "в работе",
+      "новое",
+    ]);
+
+    expect(await db.system.deleteExpiredMessages(retentionCutoff(now))).toEqual({
+      messages: 2,
+      topics: 1,
+      questions: 1,
+    });
+    const left =
+      await db.sql`select msg_id::int from messages where group_id = ${g} order by msg_id`;
+    expect(left.map((r) => r.msg_id)).toEqual([cited, fresh, busy]);
+    expect(await rows.topics(g)).toHaveLength(1);
+    expect(await rows.cards(g)).toHaveLength(1);
+    const [q] = await db.sql`select count(*)::int as n from questions`;
+    expect(q?.n).toBe(0);
+    const [w] = await db.sql`select count(*)::int as n from chunks where group_id = ${g}`;
+    expect(w?.n).toBe(2); // the cited message's window and the running one stay; the emptied goes
+    // A second run finds nothing more to delete.
+    expect(await db.system.deleteExpiredMessages(retentionCutoff(now))).toEqual({
+      messages: 0,
+      topics: 0,
+      questions: 0,
+    });
   });
 });
 

@@ -4,7 +4,9 @@ import {
   embedPending,
   expiryCutoff,
   type LabelingModel,
+  labelingIsBehind,
   labelNextWindow,
+  retentionCutoff,
 } from "@ai-chat/domain";
 import type { Background } from "./bot/bot.ts";
 import type { Log } from "./log.ts";
@@ -26,6 +28,34 @@ export function startPurge(deps: {
     });
   tick();
   const timer = setInterval(tick, PURGE_EVERY_MS);
+  return () => clearInterval(timer);
+}
+
+/** `/health`: false while a labeled group's work has waited more than an hour (D31, Р5). */
+export function labelingHealth(db: Database, now: () => Date): () => Promise<boolean> {
+  return async () => !labelingIsBehind(await db.labeling.oldestWaiting(now()), now());
+}
+
+export const RETAIN_EVERY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Daily: deletes messages older than 12 months that no card cites, the topics left empty, and old
+ * questions (D8, D31). Runs once at start too. Returns a stop.
+ */
+export function startRetention(deps: {
+  db: Database;
+  now: () => Date;
+  log: Log;
+  background: Background;
+}): () => void {
+  const { db, now, log, background } = deps;
+  const tick = () =>
+    background.run("retention", async () => {
+      const r = await db.system.deleteExpiredMessages(retentionCutoff(now()));
+      if (r.messages + r.topics + r.questions > 0) log("retention.deleted", r);
+    });
+  tick();
+  const timer = setInterval(tick, RETAIN_EVERY_MS);
   return () => clearInterval(timer);
 }
 

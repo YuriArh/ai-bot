@@ -9,7 +9,7 @@ import { Api } from "grammy";
 import { type AppDeps, createApp } from "./app.ts";
 import { Background, createBot, replyIn } from "./bot/bot.ts";
 import { startPolling } from "./bot/polling.ts";
-import { startLabeling, startPurge } from "./jobs.ts";
+import { labelingHealth, startLabeling, startPurge, startRetention } from "./jobs.ts";
 import { log } from "./log.ts";
 
 const config = loadConfig();
@@ -64,7 +64,11 @@ if (token && dbUrl) {
     // Questions taken before a restart are answered now; those caught mid-reply are not resent.
     for (const q of await db.questions.recover(now())) answers.push(q);
   }
-  stops.push(startPurge({ db, now, log, background }));
+  stops.push(
+    startPurge({ db, now, log, background }),
+    startRetention({ db, now, log, background }),
+  );
+  deps.healthy = labelingHealth(db, now);
   if (apiKey && model) {
     const llm = labelingModel({ apiKey, model, ...(reasoning && { reasoning }) });
     stops.push(
