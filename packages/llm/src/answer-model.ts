@@ -1,11 +1,15 @@
-import { AgentAnswer, AnswerFailed, type AnswerModel, type ModelUsage } from "@ai-chat/domain";
+import {
+  AgentAnswer,
+  ANSWER_TOOL,
+  AnswerFailed,
+  type AnswerModel,
+  type ModelUsage,
+} from "@ai-chat/domain";
 import {
   generateText,
   isStepCount,
   type LanguageModelUsage,
-  NoObjectGeneratedError,
-  NoOutputGeneratedError,
-  Output,
+  ToolChoiceViolationError,
   type ToolSet,
   tool,
 } from "ai";
@@ -19,9 +23,11 @@ export const ANSWER_TIMEOUT_MS = 90_000;
 export const ANSWER_MAX_TOKENS = 4_000;
 
 /**
- * The answering agent over OpenRouter (D51): one model, the tools the domain gives, one step per
- * tool round and a last step that may not call tools, so it must answer. The usage of every step
- * is added up, those before a failure included.
+ * The answering agent over OpenRouter (D51): one model, the tools the domain gives and the answer
+ * tool, one step per tool round. Every step must call a tool ("required"), and the answer ends the
+ * loop; the last step may call only the answer. There is no `response_format`: sent with the tools
+ * it bound every step to the answer's JSON, and the model answered without calling any tool. The
+ * usage of every step is added up, those before a failure included.
  */
 export function answerModel(opts: {
   apiKey: string;
@@ -45,8 +51,8 @@ export function answerModel(opts: {
         const cost = costOf(meta);
         if (cost !== null) total.costUsd = (total.costUsd ?? 0) + cost;
       };
-      const toolSet: ToolSet = Object.fromEntries(
-        tools.map((t) => [
+      const toolSet: ToolSet = Object.fromEntries([
+        ...tools.map((t) => [
           t.name,
           tool({
             description: t.description,
@@ -54,39 +60,53 @@ export function answerModel(opts: {
             execute: (input) => t.run(input),
           }),
         ]),
-      );
+        // No `execute`: calling it ends the loop, and its input is the answer.
+        [
+          ANSWER_TOOL,
+          tool({
+            description: "Your answer to the question, sent to the chat.",
+            inputSchema: AgentAnswer,
+          }),
+        ],
+      ]);
       try {
         const result = await generateText({
           model: chat,
           system: instructions,
           prompt,
           tools: toolSet,
-          output: Output.object({ schema: AgentAnswer }),
+          toolChoice: "required",
           // A step may hold several calls; the domain refuses those past its limit.
-          stopWhen: isStepCount(maxToolCalls + 1),
+          // Only a valid answer ends the loop: the tool input is not held to the schema by the
+          // provider, and an invalid one goes back to the model as a tool error to correct.
+          stopWhen: [
+            ({ steps }) => steps.at(-1)?.toolCalls.some((c) => isAnswer(c) && !c.invalid) ?? false,
+            isStepCount(maxToolCalls + 1),
+          ],
           prepareStep: ({ stepNumber }) =>
-            stepNumber >= maxToolCalls ? { toolChoice: "none" as const } : {},
+            stepNumber >= maxToolCalls
+              ? { toolChoice: { type: "tool" as const, toolName: ANSWER_TOOL } }
+              : {},
           maxOutputTokens: ANSWER_MAX_TOKENS,
           timeout: { stepMs: ANSWER_STEP_TIMEOUT_MS, totalMs: ANSWER_TIMEOUT_MS },
           // A failed question is not asked again by itself: each try costs money.
           maxRetries: 0,
-          onStepEnd: (step) => add(step.usage, step.providerMetadata),
+          // Every model call, also one the SDK then refuses (text where a tool call was required):
+          // it was paid for, and onStepEnd never sees it.
+          onLanguageModelCallEnd: (call) => add(call.usage, call.providerMetadata),
         });
-        return { output: outputOf(result), usage: total };
+        // The answer as the model wrote it, valid or not: the domain checks it, and no answer
+        // (the steps ran out, or the input missed the schema) is its "not found". It was paid for.
+        const answers = result.toolCalls.filter(isAnswer);
+        const call = answers.find((c) => !c.invalid) ?? answers[0];
+        return { output: call?.input, usage: total };
       } catch (error) {
-        // An answer that misses the schema is the domain's "not found"; it was paid for.
-        if (NoObjectGeneratedError.isInstance(error)) return { output: undefined, usage: total };
+        // The model wrote text instead of calling a tool: a paid miss, the domain's "not found".
+        if (ToolChoiceViolationError.isInstance(error)) return { output: undefined, usage: total };
         throw new AnswerFailed(error, [total]);
       }
     },
   };
 }
 
-function outputOf(result: { readonly output: unknown }): unknown {
-  try {
-    return result.output;
-  } catch (error) {
-    if (NoOutputGeneratedError.isInstance(error)) return undefined;
-    throw error;
-  }
-}
+const isAnswer = (c: { toolName: string }) => c.toolName === ANSWER_TOOL;

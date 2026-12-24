@@ -3,6 +3,7 @@
 export {
   AgentAnswer,
   type AgentTool,
+  ANSWER_TOOL,
   ANSWERING_INSTRUCTIONS,
   type Answer,
   AnswerFailed,

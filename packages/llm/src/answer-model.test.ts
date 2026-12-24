@@ -43,7 +43,7 @@ describe("the answer model over OpenRouter", () => {
   it("runs the tools the model calls, then returns its answer and the usage of every step", async () => {
     const api = fakeOpenRouter([
       { toolCall: { name: "search", args: { query: "Сидоров" } } },
-      { content: JSON.stringify(answer) },
+      { toolCall: { name: "answer", args: answer } },
     ]);
     const ran: unknown[] = [];
     const model = answerModel({ apiKey: "k", model: "vendor/model-a", fetch: api.fetch });
@@ -74,15 +74,21 @@ describe("the answer model over OpenRouter", () => {
     });
     // The tool's result went back to the model.
     expect(JSON.stringify(api.bodies[1]?.messages)).toContain("found: 2");
+    // The model must call a tool at every step, and nothing binds it to the answer's JSON: with a
+    // response_format next to the tools, models answered without calling any.
+    expect(api.bodies.map((b) => b.tool_choice)).toEqual(["required", "required"]);
+    expect(api.bodies.some((b) => "response_format" in b)).toBe(false);
+    const tools = (api.bodies[0]?.tools ?? []) as { function: { name: string } }[];
+    expect(tools.map((t) => t.function.name)).toEqual(["search", "answer"]);
   });
 
-  it("lets the last step answer only, without tools", async () => {
+  it("lets the last step call only the answer", async () => {
     const api = fakeOpenRouter([
       { toolCall: { name: "search", args: { query: "a" } } },
-      { content: JSON.stringify(answer) },
+      { toolCall: { name: "answer", args: answer } },
     ]);
     const model = answerModel({ apiKey: "k", model: "vendor/model-a", fetch: api.fetch });
-    await model.run({
+    const r = await model.run({
       instructions: "i",
       prompt: "p",
       maxToolCalls: 1,
@@ -95,16 +101,39 @@ describe("the answer model over OpenRouter", () => {
         },
       ],
     });
-    expect(api.bodies[0]?.tool_choice).not.toBe("none");
-    expect(api.bodies[1]?.tool_choice).toBe("none");
+    expect(api.bodies[0]?.tool_choice).toBe("required");
+    expect(api.bodies[1]?.tool_choice).toEqual({ type: "function", function: { name: "answer" } });
+    expect(r.output).toEqual(answer);
   });
 
-  it("returns no output for an answer that misses the schema, with its usage", async () => {
-    const api = fakeOpenRouter([{ content: '{"answer": "x"}' }]);
+  it("returns no output when the model never calls the answer, with its usage", async () => {
+    const api = fakeOpenRouter([{ content: "Не знаю" }]);
     const model = answerModel({ apiKey: "k", model: "vendor/model-a", fetch: api.fetch });
     const r = await model.run({ instructions: "i", prompt: "p", maxToolCalls: 6, tools: [] });
     expect(r.output).toBeUndefined();
     expect(r.usage.inputTokens).toBe(100);
+  });
+
+  it("sends an answer that misses the schema back to the model to correct", async () => {
+    const api = fakeOpenRouter([
+      { toolCall: { name: "answer", args: { kind: "talk", text: "Привет!" } } },
+      { toolCall: { name: "answer", args: answer } },
+    ]);
+    const model = answerModel({ apiKey: "k", model: "vendor/model-a", fetch: api.fetch });
+    const r = await model.run({ instructions: "i", prompt: "p", maxToolCalls: 6, tools: [] });
+    expect(r.output).toEqual(answer);
+    expect(api.bodies).toHaveLength(2);
+    expect(r.usage.inputTokens).toBe(200);
+  });
+
+  it("gives the domain the last invalid answer when the steps run out", async () => {
+    const bad = { toolCall: { name: "answer", args: { text: "x" } } };
+    const api = fakeOpenRouter([bad, bad]);
+    const model = answerModel({ apiKey: "k", model: "vendor/model-a", fetch: api.fetch });
+    const r = await model.run({ instructions: "i", prompt: "p", maxToolCalls: 1, tools: [] });
+    // The domain's schema check turns it into "not found".
+    expect(r.output).toEqual({ text: "x" });
+    expect(api.bodies).toHaveLength(2);
   });
 
   it("keeps the usage of the steps before a failure", async () => {
