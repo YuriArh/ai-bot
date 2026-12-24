@@ -42,6 +42,13 @@ The app file for Hono CLI is `apps/server/src/app.ts`, e.g. `pnpm exec hono requ
 - Functions are short and read top-down: at most 40 lines and cognitive complexity 15 (Biome enforces both). A long function is split into named steps.
 - No bypasses: no `any`, no non-null `!`, no `@ts-ignore`, no `.skip`/`.only` in tests, no loosened types or checks to make something pass. A Biome suppression states its reason, and only for a case the rule gets wrong.
 
+### Exemplars: write new code like these
+
+- A use case: `labelNextWindow` in `packages/domain/src/labeling/label-window.ts`: a short top function that reads as steps, each step a named function below it.
+- A database store: `packages/db/src/questions.ts`: the store is a table of its methods, each a top-level function that takes the connection (and the group).
+- A model adapter: `packages/llm/src/answer-model.ts`.
+- A use case's rules: `checkAnswer` in `packages/domain/src/labeling/check.ts`: a failure is a value (`CheckResult`, `CardUpdate`), not a thrown error.
+
 ### Comments
 
 - By default, write no comment. When code seems to need one, first rename, extract a function with a telling name, or express the rule as a type.

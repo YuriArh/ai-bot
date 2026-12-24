@@ -156,31 +156,6 @@
           }
         }
       }
-    },
-    {
-      "includes": [
-        "packages/db/src/answering.ts",
-        "packages/db/src/embedding.ts",
-        "packages/db/src/fixtures.ts",
-        "packages/db/src/index.ts",
-        "packages/db/src/labeling.ts",
-        "packages/db/src/questions.ts",
-        "packages/domain/src/answering/agent.ts",
-        "packages/domain/src/ingest/ingest.ts",
-        "packages/domain/src/ingest/normalize.ts",
-        "packages/domain/src/labeling/check.ts",
-        "packages/domain/src/labeling/label-window.ts",
-        "packages/llm/src/answer-model.ts",
-        "tools/label-lab/src/telegram-export.ts"
-      ],
-      "linter": {
-        "rules": {
-          "complexity": {
-            "noExcessiveCognitiveComplexity": "off",
-            "noExcessiveLinesPerFunction": "off"
-          }
-        }
-      }
     }
   ]
 }

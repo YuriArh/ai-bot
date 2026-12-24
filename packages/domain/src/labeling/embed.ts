@@ -1,25 +1,17 @@
 import type { GroupId } from "../ingest/ids.ts";
 import type { ModelUsage } from "./label-window.ts";
 
-/** bge-m3 vectors (D50); a model with another size cannot share the columns. */
+/** bge-m3 (D50). */
 export const EMBEDDING_DIMENSIONS = 1024;
-/** Topics and cards per embedding call. */
 export const EMBED_BATCH = 64;
 
-/**
- * The embedding model: texts in, one vector per text out, in order. `@ai-chat/llm` implements it
- * over OpenRouter and checks the vectors' count and size; tests pass a fake.
- */
 export interface Embedder {
-  /** Stored with every vector: vectors of different models are never compared (D31). */
+  /** D31: vectors of different models are never compared. */
   readonly model: string;
   embed(texts: string[]): Promise<{ vectors: number[][]; usage: ModelUsage }>;
 }
 
-/**
- * A topic or a card that has no vector of the current model. `version` changes whenever the row
- * does, so a vector computed from text that changed meanwhile is not saved.
- */
+/** `version` changes with the row, so a vector of text that changed meanwhile is not saved. */
 export type ToEmbed =
   | {
       kind: "topic";
@@ -32,12 +24,11 @@ export type ToEmbed =
   | { kind: "card"; id: number; version: string; summary: string; topicTitle: string };
 
 export interface EmbeddingStore {
-  /** Up to `limit` rows of one group that lack a vector of `model`; none if nothing is left. */
   nextToEmbed(
     model: string,
     limit: number,
   ): Promise<{ groupId: GroupId; items: ToEmbed[] } | undefined>;
-  /** Saves each vector whose row is still at its version; returns how many were saved. */
+  /** Saves only the vectors whose row is still at its version. */
   saveEmbeddings(
     groupId: GroupId,
     model: string,
@@ -46,11 +37,8 @@ export interface EmbeddingStore {
   recordUsage(groupId: GroupId, usage: ModelUsage, now: Date): Promise<void>;
 }
 
-/**
- * What a vector is computed from (D50): a topic by its title, summary and entities, never its raw
- * messages, so the vector changes only with the topic's meaning; a card by its summary with its
- * topic's title, so a short card is found in its context.
- */
+// D50: a topic by its meaning, never its raw messages; a card with its topic's title, so a short
+// card is found in its context.
 export function embeddingText(item: ToEmbed): string {
   return item.kind === "topic"
     ? [item.title, item.summary, item.entities.join(", ")].join("\n")
@@ -60,11 +48,7 @@ export function embeddingText(item: ToEmbed): string {
 export type EmbedResult =
   { kind: "idle" } | { kind: "embedded"; groupId: GroupId; asked: number; saved: number };
 
-/**
- * Computes the vectors of one batch of a group. A failed call throws and leaves the rows without
- * vectors, so the next run asks again; a row that changed meanwhile keeps waiting for its new
- * vector.
- */
+// A failed call throws and leaves the rows without vectors, so the next run asks again.
 export async function embedPending(
   store: EmbeddingStore,
   embedder: Embedder,

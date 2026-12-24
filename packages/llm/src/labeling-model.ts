@@ -8,25 +8,22 @@ import {
 } from "ai";
 import { costOf, openRouter } from "./openrouter.ts";
 
-/** Labeling stops a call after this long; the window is retried later (D49). */
+/** D49: the window is retried later. */
 export const LABELING_TIMEOUT_MS = 60_000;
-/** Enough for 50 messages' topics and cards, reasoning included; a longer answer is cut. */
+/** Enough for 50 messages' topics and cards, reasoning included. */
 export const LABELING_MAX_TOKENS = 8_000;
 
-/** How much a model reasons before it answers (OpenRouter `reasoning.effort`). */
+/** OpenRouter `reasoning.effort`. */
 export type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high";
 
 export function labelingModel(opts: {
   apiKey: string;
   model: string;
   /**
-   * Reasoning tokens are paid and come out of the same output limit as the answer: left at their
-   * default, DeepSeek and GLM spent all of it thinking and answered nothing. Give the lowest the
-   * model accepts ("none" where reasoning is optional). Omitted, nothing is sent, and the model's
-   * own default applies (Anthropic models then do not reason).
+   * Reasoning is paid from the same output limit as the answer: left at their default, DeepSeek and
+   * GLM spent all of it thinking. Omitted, the model's own default applies (Anthropic: no reasoning).
    */
   reasoning?: ReasoningEffort;
-  /** Tests replace the network. */
   fetch?: typeof globalThis.fetch;
 }): LabelingModel {
   const chat = openRouter(opts.apiKey, opts.fetch).chat(
@@ -35,8 +32,7 @@ export function labelingModel(opts: {
   );
   return {
     async ask({ instructions, prompt }) {
-      // The call's usage and price come from its end, which the SDK reports before it reads the
-      // answer: a call that ends without a usable answer is paid for all the same.
+      // The SDK reports usage before it reads the answer: a call without a usable answer is paid too.
       let usage = usageOf(opts.model, undefined, undefined);
       let finish = "";
       const onEnd = (end: {
@@ -56,7 +52,7 @@ export function labelingModel(opts: {
           output: Output.object({ schema: LabelingAnswer }),
           maxOutputTokens: LABELING_MAX_TOKENS,
           abortSignal: AbortSignal.timeout(LABELING_TIMEOUT_MS),
-          // A failed call is retried by the labeling schedule, not here: each try costs money.
+          // Each try costs money: the labeling schedule retries, not the SDK.
           maxRetries: 0,
           onEnd,
         });
@@ -64,9 +60,7 @@ export function labelingModel(opts: {
         return output === NO_OUTPUT ? { kind: "cut", usage } : { kind: "answer", output, usage };
       } catch (error) {
         if (!NoObjectGeneratedError.isInstance(error)) throw error;
-        // Stopped at the output limit, the JSON is unfinished: asking the same again would be cut
-        // again. Any other answer that misses the schema goes back to the labeling check, which
-        // asks again with the error.
+        // Cut at the output limit, the JSON is unfinished, and asking the same again would be cut again.
         if (finish === "length") return { kind: "cut", usage };
         return { kind: "answer", output: parseJson(error.text), usage };
       }
@@ -76,7 +70,7 @@ export function labelingModel(opts: {
 
 const NO_OUTPUT = Symbol("no output");
 
-/** No answer at all: the call stopped (at the limit, e.g. spent on reasoning) before any text. */
+/** `NO_OUTPUT` when the call stopped before any text (e.g. the limit spent on reasoning). */
 function outputOf(result: { readonly output: unknown }): unknown {
   try {
     return result.output;

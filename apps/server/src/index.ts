@@ -1,5 +1,4 @@
-// Composition root: reads config, connects, wires adapters to use cases and serves.
-// Updates come by webhook in production and by long polling in development (D41).
+// D41: webhook in production, long polling in development.
 import { createAnalytics, createDb } from "@ai-chat/db";
 import { AnswerQueue } from "@ai-chat/domain";
 import { loadConfig } from "@ai-chat/env";
@@ -31,7 +30,6 @@ if (token && dbUrl) {
     ANALYTICS_DATABASE_URL: analyticsUrl,
   } = config;
 
-  // Questions (D53): the bot takes them into the queue, which answers and replies.
   let answers: AnswerQueue | undefined;
   if (apiKey && answeringModel && analyticsUrl) {
     const analytics = createAnalytics(analyticsUrl);

@@ -1,16 +1,14 @@
-// Test database helpers (vitest project "db"). Never used by the app.
 import postgres from "postgres";
 import { ANALYTICS_ROLE, LOCAL_ANALYTICS_PASSWORD } from "./analytics.ts";
 import { createDb, type Database } from "./index.ts";
 import { runMigrations } from "./migrate.ts";
 
-/** A database in the local container; anything not local and not *_test is refused. */
+/** Anything not local and not *_test is refused. */
 export function testDatabaseUrl(name = "ai_chat_test"): string {
   if (!name.endsWith("_test")) throw new Error("a test database must be named *_test");
   return localDatabaseUrl(name);
 }
 
-/** A database in the local container (`compose.yaml`), never a remote one. */
 export function localDatabaseUrl(name: string): string {
   const url = `postgresql://postgres:postgres@127.0.0.1:54322/${name}`;
   if (!["127.0.0.1", "localhost"].includes(new URL(url).hostname)) {
@@ -19,7 +17,6 @@ export function localDatabaseUrl(name: string): string {
   return url;
 }
 
-/** The `sql` tool's login to a database in the local container (password set by the setup). */
 export function localAnalyticsUrl(name: string): string {
   const url = new URL(localDatabaseUrl(name));
   url.username = ANALYTICS_ROLE;
@@ -27,12 +24,9 @@ export function localAnalyticsUrl(name: string): string {
   return url.toString();
 }
 
-/**
- * Makes the analytics role log in with its local password. The role belongs to the whole
- * container, so every local database shares it, and the packages' test setups run at once: the
- * password is written only when the login fails, and a setup that loses the race to write it
- * checks that the winner's write works. A production role gets its password from the hosting.
- */
+// The role belongs to the whole container and the packages' test setups run at once: the
+// password is written only when the login fails, and a setup that loses the race checks that the
+// winner's write works.
 export async function ensureLocalAnalyticsLogin(adminUrl: string): Promise<void> {
   const name = new URL(adminUrl).pathname.slice(1);
   if (await canLogIn(localAnalyticsUrl(name))) return;
@@ -58,17 +52,14 @@ async function canLogIn(url: string): Promise<boolean> {
   }
 }
 
-/** vitest globalSetup of this package. Each package uses its own database. */
 export default function setup(): Promise<void> {
   return setupTestDatabase("ai_chat_test");
 }
 
-/** Recreates a test database and applies every migration. */
 export function setupTestDatabase(name: string): Promise<void> {
   return recreateLocalDatabase(testDatabaseUrl(name));
 }
 
-/** Drops and creates a database in the local container, then applies every migration. */
 export async function recreateLocalDatabase(url: string): Promise<void> {
   const name = new URL(url).pathname.slice(1);
   const admin = postgres(url.replace(/\/[^/?]+(\?|$)/, "/postgres$1"), {
@@ -88,7 +79,7 @@ export async function recreateLocalDatabase(url: string): Promise<void> {
   await ensureLocalAnalyticsLogin(url);
 }
 
-/** Creates a local database if it is missing and brings it to the latest migration; keeps data. */
+/** Keeps data. */
 export async function ensureLocalDatabase(url: string): Promise<void> {
   const name = new URL(url).pathname.slice(1);
   const admin = postgres(url.replace(/\/[^/?]+(\?|$)/, "/postgres$1"), {
@@ -117,7 +108,6 @@ async function withAdmin(url: string, f: (admin: postgres.Sql) => Promise<void>)
   }
 }
 
-/** A connection to the test database plus a way to empty it between tests. */
 export function openTestDb(
   name = "ai_chat_test",
 ): Database & { sql: postgres.Sql; reset(): Promise<void> } {

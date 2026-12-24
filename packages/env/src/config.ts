@@ -11,7 +11,7 @@ const schema = z
     TELEGRAM_BOT_TOKEN: z.string().min(1).optional(),
     TELEGRAM_WEBHOOK_SECRET: webhookSecret.optional(),
     DATABASE_URL: z.url().optional(),
-    // The answering agent's `sql` tool logs in as its own read-only role (ADR-0015).
+    // ADR-0015.
     ANALYTICS_DATABASE_URL: z.url().optional(),
     OPENROUTER_API_KEY: z.string().min(1).optional(),
     // OpenRouter model id for labeling ("vendor/model"); the owner picks it with label:compare.
@@ -38,7 +38,7 @@ const schema = z
 
 export type Config = z.infer<typeof schema>;
 
-/** Reads settings from the environment; fails fast with the names of bad variables, never their values. */
+/** Errors name the bad variables, never their values. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = schema.safeParse(env);
   if (!parsed.success) {

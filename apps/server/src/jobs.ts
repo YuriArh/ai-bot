@@ -13,7 +13,7 @@ import type { Log } from "./log.ts";
 
 export const PURGE_EVERY_MS = 60 * 60 * 1000;
 
-/** Hourly: deletes groups removed 7 or more days ago. Runs once at start too. Returns a stop. */
+/** Hourly, and once at start. */
 export function startPurge(deps: {
   db: Database;
   now: () => Date;
@@ -31,17 +31,14 @@ export function startPurge(deps: {
   return () => clearInterval(timer);
 }
 
-/** `/health`: false while a labeled group's work has waited more than an hour (D31, Р5). */
+/** D59: false while a labeled group's work has waited more than an hour. */
 export function labelingHealth(db: Database, now: () => Date): () => Promise<boolean> {
   return async () => !labelingIsBehind(await db.labeling.oldestWaiting(now()), now());
 }
 
 const RETAIN_EVERY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * Daily: deletes messages older than 12 months that no card cites, the topics left empty, and old
- * questions (D8, D31). Runs once at start too. Returns a stop.
- */
+/** Daily, and once at start (D8, D59). */
 export function startRetention(deps: {
   db: Database;
   now: () => Date;
@@ -60,18 +57,13 @@ export function startRetention(deps: {
 }
 
 export const LABEL_EVERY_MS = 60 * 1000;
-/** Windows labeled per tick at most, so one busy group cannot hold the timer for long. */
+/** So one busy group cannot hold the timer for long. */
 const WINDOWS_PER_TICK = 20;
 
-/** Embedding calls per tick at most, after the windows. */
 const EMBED_BATCHES_PER_TICK = 20;
 
-/**
- * Every minute: labels the windows that are due, one after another, until none is left; then
- * computes the vectors of the topics and cards that lack one (D50). A failed embedding call is
- * logged and asked again on the next tick. A tick that finds the previous one still running does
- * nothing. Returns a stop.
- */
+// Every minute (D50): windows first, then vectors. A tick that finds the previous one still
+// running does nothing.
 export function startLabeling(deps: {
   db: Database;
   model: LabelingModel;

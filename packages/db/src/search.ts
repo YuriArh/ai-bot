@@ -20,7 +20,6 @@ type Db = PostgresJsDatabase<typeof schema>;
 const anyWord = (text: string) =>
   sql`replace(plainto_tsquery('russian', ${text})::text, ' & ', ' | ')::tsquery`;
 
-/** One group's search (D50, ADR-0016); every statement is scoped by `groupId`. */
 export function searchStore(db: Db, groupId: GroupId): SearchStore {
   return {
     async search(q) {
@@ -30,11 +29,8 @@ export function searchStore(db: Db, groupId: GroupId): SearchStore {
   };
 }
 
-/**
- * Full-text top-20 and exact vector top-20 (only vectors of the query's model, D31), merged by
- * reciprocal rank fusion. `rows` must select `id`, `tsv` and `embedding`/`embedding_model` of the
- * group's searchable rows.
- */
+// ADR-0016: full-text top-20 and exact vector top-20 (only the query's model, D31), merged by
+// reciprocal rank fusion. `rows` selects `id`, `tsv`, `embedding` and `embedding_model`.
 function fused(rows: SQL, q: SearchQuery): SQL {
   const vector = q.vector
     ? sql`select id, row_number() over (order by d) as r from (
@@ -110,11 +106,7 @@ async function searchCards(db: Db, groupId: GroupId, q: SearchQuery): Promise<Se
   }));
 }
 
-/**
- * Messages by words, with their topic's words as context (D50): a short reply ("ок, беру") is
- * found through the topic it belongs to. The message's own words weigh most (A), the topic's
- * less (C); candidates come from both indexes.
- */
+// D50: a short reply ("ок, беру") is found through its topic's words; its own words weigh most.
 async function searchMessages(db: Db, groupId: GroupId, q: SearchQuery): Promise<SearchHit[]> {
   const text = q.text;
   const found = await db.execute<{

@@ -8,12 +8,11 @@ import {
   type WindowMessage,
 } from "./window.ts";
 
-// Turns the model's answer, written in the keys it was shown, into a plan of database writes,
-// and enforces the rules the model is only asked to follow (D49). A broken structure (a new message
-// in no topic or in two) fails the whole answer: it is retried once with the error. A bad card is dropped on its own, with the reason, so one mistake does not cost the window.
+// D49: a broken structure fails the window, which the retry schedule tries later; a bad card is
+// only dropped, so one mistake does not cost the window.
 
 export type PlannedTopic = {
-  /** The open topic it continues, or null for a new topic. */
+  /** Null for a new topic. */
   existingId: number | null;
   title: string;
   summary: string;
@@ -44,7 +43,15 @@ export type LabelingPlan = {
 
 export type CheckResult = { ok: true; plan: LabelingPlan } | { ok: false; error: string };
 
-/** Keys the model sees for one window; `describeWindow` and `checkAnswer` share them. */
+type Keys = ReturnType<typeof windowKeys>;
+type AnswerTopic = LabelingAnswer["topics"][number];
+type AnswerCard = LabelingAnswer["cards"][number];
+type TopicsPlan = {
+  topics: PlannedTopic[];
+  topicIndex: Map<string, number>;
+  assigned: Map<number, number>;
+};
+
 export function windowKeys(w: Window) {
   const messageByNumber = new Map<number, WindowMessage>();
   for (const [i, m] of w.messages.entries()) messageByNumber.set(i + 1, m);
@@ -64,7 +71,6 @@ export function windowKeys(w: Window) {
   return { messageByNumber, people, personKey, topics, cards };
 }
 
-/** A real calendar date as YYYY-MM-DD: "2026-02-30" has the shape but no such day. */
 function isDate(s: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const d = new Date(`${s}T00:00:00Z`);
@@ -76,97 +82,160 @@ export function checkAnswer(w: Window, answer: LabelingAnswer): CheckResult {
   const newNumbers = new Set(
     [...keys.messageByNumber].filter(([, m]) => !m.isContext).map(([n]) => n),
   );
-
-  const topicIndex = new Map<string, number>();
-  const topics: PlannedTopic[] = [];
-  const assigned = new Map<number, number>();
-  for (const t of answer.topics) {
-    if (topicIndex.has(t.key)) return fail(`topic key "${t.key}" is used twice`);
-    const open = keys.topics.get(t.key);
-    // A key that is not an open topic starts a new topic, whatever it looks like ("new1", or a
-    // made-up "t4"): the cards that name it go with it.
-    const own = t.messages.filter((n) => newNumbers.has(n));
-    // An empty new topic would be deleted on save, and the cards in it with it.
-    if (!open && own.length === 0) return fail(`new topic "${t.key}" has no new messages`);
-    for (const n of own) {
-      if (assigned.has(n)) return fail(`message ${n} is in two topics`);
-      assigned.set(n, topics.length);
-    }
-    const threads = new Set(own.map((n) => keys.messageByNumber.get(n)?.threadId ?? null));
-    if (threads.size > 1) return fail(`topic "${t.key}" mixes messages of different forum topics`);
-    topicIndex.set(t.key, topics.length);
-    topics.push({
-      existingId: open?.id ?? null,
-      title: t.title.slice(0, TEXT_LIMITS.title),
-      summary: t.summary.slice(0, TEXT_LIMITS.topicSummary),
-      entities: t.entities.slice(0, TOPIC_ENTITIES).map((e) => e.slice(0, TEXT_LIMITS.entity)),
-      section: t.section.slice(0, TEXT_LIMITS.section),
-      messageIds: own.map((n) => idOf(keys.messageByNumber, n)),
-    });
-  }
-  const missing = [...newNumbers].filter((n) => !assigned.has(n));
-  if (missing.length > 0) return fail(`messages ${missing.join(", ")} are in no topic`);
-
+  const planned = planTopics(keys, newNumbers, answer.topics);
+  if (typeof planned === "string") return fail(planned);
   const dropped: string[] = [];
+  const { cards, cardIndex } = planCards(keys, newNumbers, planned, answer.cards, dropped);
+  const updates = planUpdates(keys, planned.topics, cards, cardIndex, answer.updates, dropped);
+  return { ok: true, plan: { topics: planned.topics, cards, ...updates, dropped } };
+}
+
+function planTopics(
+  keys: Keys,
+  newNumbers: Set<number>,
+  answerTopics: AnswerTopic[],
+): TopicsPlan | string {
+  const plan: TopicsPlan = { topics: [], topicIndex: new Map(), assigned: new Map() };
+  for (const t of answerTopics) {
+    const error = addTopic(keys, newNumbers, plan, t);
+    if (error) return error;
+  }
+  const missing = [...newNumbers].filter((n) => !plan.assigned.has(n));
+  if (missing.length > 0) return `messages ${missing.join(", ")} are in no topic`;
+  return plan;
+}
+
+function addTopic(
+  keys: Keys,
+  newNumbers: Set<number>,
+  plan: TopicsPlan,
+  t: AnswerTopic,
+): string | undefined {
+  if (plan.topicIndex.has(t.key)) return `topic key "${t.key}" is used twice`;
+  // Any key that is not an open topic ("new1", or a made-up "t4") starts a new topic.
+  const open = keys.topics.get(t.key);
+  const own = t.messages.filter((n) => newNumbers.has(n));
+  // Saving deletes an empty new topic, and the cards in it with it.
+  if (!open && own.length === 0) return `new topic "${t.key}" has no new messages`;
+  for (const n of own) {
+    if (plan.assigned.has(n)) return `message ${n} is in two topics`;
+    plan.assigned.set(n, plan.topics.length);
+  }
+  const threads = new Set(own.map((n) => keys.messageByNumber.get(n)?.threadId ?? null));
+  if (threads.size > 1) return `topic "${t.key}" mixes messages of different forum topics`;
+  plan.topicIndex.set(t.key, plan.topics.length);
+  plan.topics.push({
+    existingId: open?.id ?? null,
+    title: t.title.slice(0, TEXT_LIMITS.title),
+    summary: t.summary.slice(0, TEXT_LIMITS.topicSummary),
+    entities: t.entities.slice(0, TOPIC_ENTITIES).map((e) => e.slice(0, TEXT_LIMITS.entity)),
+    section: t.section.slice(0, TEXT_LIMITS.section),
+    messageIds: own.map((n) => idOf(keys.messageByNumber, n)),
+  });
+  return undefined;
+}
+
+function planCards(
+  keys: Keys,
+  newNumbers: Set<number>,
+  topics: TopicsPlan,
+  answerCards: AnswerCard[],
+  dropped: string[],
+) {
   const cards: PlannedCard[] = [];
   const cardIndex = new Map<number, number>();
-  for (const [i, c] of answer.cards.entries()) {
-    const topic = topicIndex.get(c.topic);
-    if (topic === undefined) {
-      dropped.push(`card ${i}: unknown topic "${c.topic}"`);
-      continue;
-    }
-    if (c.messages.some((n) => !keys.messageByNumber.has(n))) {
-      dropped.push(`card ${i}: cites a message not in the window`);
-      continue;
-    }
-    if (!c.messages.some((n) => newNumbers.has(n))) {
-      dropped.push(`card ${i}: cites only context messages`);
-      continue;
-    }
-    // A card lives where its talk is. Otherwise a topic could hold a card and none of that
-    // window's messages, and relabeling another window could empty it and delete the card.
-    if (!c.messages.some((n) => assigned.get(n) === topic)) {
-      dropped.push(`card ${i}: none of its new messages is in its topic`);
+  for (const [i, c] of answerCards.entries()) {
+    const topic = topics.topicIndex.get(c.topic);
+    const problem =
+      topic === undefined
+        ? `unknown topic "${c.topic}"`
+        : cardProblem(keys, newNumbers, topics.assigned, c, topic);
+    if (problem || topic === undefined) {
+      dropped.push(`card ${i}: ${problem}`);
       continue;
     }
     cardIndex.set(i, cards.length);
-    cards.push({
-      type: c.type,
-      topic,
-      summary: c.summary.slice(0, TEXT_LIMITS.cardSummary),
-      people: c.people.flatMap((k) => {
-        const id = keys.people.get(k);
-        return id === undefined ? [] : [id];
-      }),
-      messageIds: [...new Set(c.messages)].map((n) => idOf(keys.messageByNumber, n)),
-      due: c.type === "task" && c.due !== null && isDate(c.due) ? c.due : null,
-      sharpness: c.type === "dispute" ? c.sharpness : null,
-    });
+    cards.push(plannedCard(keys, c, topic));
   }
+  return { cards, cardIndex };
+}
 
+function cardProblem(
+  keys: Keys,
+  newNumbers: Set<number>,
+  assigned: Map<number, number>,
+  c: AnswerCard,
+  topic: number,
+): string | undefined {
+  if (c.messages.some((n) => !keys.messageByNumber.has(n))) {
+    return "cites a message not in the window";
+  }
+  if (!c.messages.some((n) => newNumbers.has(n))) return "cites only context messages";
+  // Otherwise relabeling another window could empty the topic and delete the card with it.
+  if (!c.messages.some((n) => assigned.get(n) === topic)) {
+    return "none of its new messages is in its topic";
+  }
+  return undefined;
+}
+
+function plannedCard(keys: Keys, c: AnswerCard, topic: number): PlannedCard {
+  return {
+    type: c.type,
+    topic,
+    summary: c.summary.slice(0, TEXT_LIMITS.cardSummary),
+    people: c.people.flatMap((k) => {
+      const id = keys.people.get(k);
+      return id === undefined ? [] : [id];
+    }),
+    messageIds: [...new Set(c.messages)].map((n) => idOf(keys.messageByNumber, n)),
+    due: c.type === "task" && c.due !== null && isDate(c.due) ? c.due : null,
+    sharpness: c.type === "dispute" ? c.sharpness : null,
+  };
+}
+
+type CardUpdate =
+  | { kind: "close"; cardId: number }
+  | { kind: "replace"; cardId: number; by: number }
+  | { kind: "drop"; reason: string };
+
+function planUpdates(
+  keys: Keys,
+  topics: PlannedTopic[],
+  cards: PlannedCard[],
+  cardIndex: Map<number, number>,
+  updates: LabelingAnswer["updates"],
+  dropped: string[],
+): Pick<LabelingPlan, "closeCards" | "replaceCards"> {
   const closeCards: number[] = [];
   const replaceCards: { cardId: number; by: number }[] = [];
-  for (const u of answer.updates) {
-    const card = keys.cards.get(u.card);
-    if (!card) {
-      dropped.push(`update: unknown card "${u.card}"`);
-      continue;
-    }
-    if (u.action === "close") {
-      closeCards.push(card.id);
-      continue;
-    }
-    const by = u.replacement === null ? undefined : cardIndex.get(u.replacement);
-    const byTopic = by === undefined ? undefined : topics[(cards[by] as PlannedCard).topic];
-    if (by === undefined || byTopic?.existingId !== card.topicId) {
-      dropped.push(`update: card "${u.card}" can only be replaced by a new card of its topic`);
-      continue;
-    }
-    replaceCards.push({ cardId: card.id, by });
+  for (const u of updates) {
+    const update = cardUpdate(keys, topics, cards, cardIndex, u);
+    if (update.kind === "drop") dropped.push(update.reason);
+    else if (update.kind === "close") closeCards.push(update.cardId);
+    else replaceCards.push({ cardId: update.cardId, by: update.by });
   }
+  return { closeCards, replaceCards };
+}
 
-  return { ok: true, plan: { topics, cards, closeCards, replaceCards, dropped } };
+function cardUpdate(
+  keys: Keys,
+  topics: PlannedTopic[],
+  cards: PlannedCard[],
+  cardIndex: Map<number, number>,
+  u: LabelingAnswer["updates"][number],
+): CardUpdate {
+  const card = keys.cards.get(u.card);
+  if (!card) return { kind: "drop", reason: `update: unknown card "${u.card}"` };
+  if (u.action === "close") return { kind: "close", cardId: card.id };
+  const by = u.replacement === null ? undefined : cardIndex.get(u.replacement);
+  const byCard = by === undefined ? undefined : cards[by];
+  if (by === undefined || !byCard || topics[byCard.topic]?.existingId !== card.topicId) {
+    return {
+      kind: "drop",
+      reason: `update: card "${u.card}" can only be replaced by a new card of its topic`,
+    };
+  }
+  return { kind: "replace", cardId: card.id, by };
 }
 
 function fail(error: string): CheckResult {

@@ -2,8 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-// A Telegram Desktop JSON export of one chat (`result.json`). Only what labeling needs is read;
-// everything else in the file is ignored.
+// Only what labeling needs is read from `result.json`.
 
 const Text = z.union([
   z.string(),
@@ -35,7 +34,7 @@ export const ChatExport = z
   .loose();
 export type ChatExport = z.infer<typeof ChatExport>;
 
-/** The chat id the Bot API uses for this chat: supergroups are -100…, basic groups negative. */
+/** Supergroups are -100…, basic groups negative. */
 export function botApiChatId(e: ChatExport): number {
   return e.type === "private_group" ? -e.id : -(1_000_000_000_000 + e.id);
 }
@@ -48,12 +47,12 @@ export function plainText(text: ExportMessage["text"]): string {
 
 export const sentAt = (m: ExportMessage) => new Date(Number(m.date_unixtime) * 1000);
 
-/** Ordinary messages, oldest first; service messages (joins, pins) are not part of the talk. */
+/** Service messages (joins, pins) are not part of the talk. */
 export function talk(e: ChatExport): ExportMessage[] {
   return e.messages.filter((m) => m.type === "message").sort((a, b) => a.id - b.id);
 }
 
-/** The last `days` days of the talk, counted back from its last message. */
+/** Counted back from the last message. */
 export function lastDays(messages: ExportMessage[], days: number): ExportMessage[] {
   const last = messages.at(-1);
   if (!last) return [];
@@ -72,10 +71,16 @@ export function voiceShare(messages: ExportMessage[]): number {
 
 const unix = (d: Date) => Math.floor(d.getTime() / 1000);
 
+type BotApiChat = { id: number; type: string; title: string };
+
+const LAB_BOT = { id: 1, is_bot: true, first_name: "label-lab" };
+// Telegram's GroupAnonymousBot, which sends what a chat says for itself.
+const ANONYMOUS_SENDER = { id: 1087968824, is_bot: true, first_name: "Group" };
+
 /**
- * Bot API updates that replay the chat into a group: the bot added by the first person who spoke,
- * at `addedAt`, then every message with its text as it stands now. They go through the same
- * ingestion code as live updates. `chatId` lets one export fill several groups (one per model).
+ * The bot is added by the first person who spoke, at `addedAt`, then every message comes with its
+ * text as it stands now, through the same ingestion code as live updates. `chatId` lets one export
+ * fill several groups (one per model).
  */
 export function toUpdates(
   e: ChatExport,
@@ -88,60 +93,59 @@ export function toUpdates(
     type: e.type === "private_group" ? "group" : "supergroup",
     title: e.name,
   };
-  const people = messages.flatMap((m) => (m.from_id?.startsWith("user") ? [m] : []));
-  const adder = people[0];
+  const adder = messages.find((m) => m.from_id?.startsWith("user"));
   if (!adder) return [];
-  let updateId = 1;
-  const user = (m: ExportMessage) => ({
+  const said = messages.flatMap((m) => {
+    const message = botApiMessage(m, chat);
+    return message ? [message] : [];
+  });
+  return [botAdded(chat, adder, addedAt), ...said].map((u, i) => ({ update_id: i + 1, ...u }));
+}
+
+function exportUser(m: ExportMessage) {
+  return {
     id: Number(m.from_id?.slice("user".length)),
     is_bot: false,
     first_name: m.from ?? "Удалённый аккаунт",
-  });
-  const updates: unknown[] = [
-    {
-      update_id: updateId++,
-      my_chat_member: {
-        chat,
-        from: user(adder),
-        date: unix(addedAt),
-        old_chat_member: { status: "left", user: { id: 1, is_bot: true, first_name: "label-lab" } },
-        new_chat_member: {
-          status: "member",
-          user: { id: 1, is_bot: true, first_name: "label-lab" },
-        },
-      },
+  };
+}
+
+function botAdded(chat: BotApiChat, adder: ExportMessage, addedAt: Date) {
+  return {
+    my_chat_member: {
+      chat,
+      from: exportUser(adder),
+      date: unix(addedAt),
+      old_chat_member: { status: "left", user: LAB_BOT },
+      new_chat_member: { status: "member", user: LAB_BOT },
     },
-  ];
-  for (const m of messages) {
-    const text = plainText(m.text);
-    if (text === "" || !m.from_id) continue;
-    const isUser = m.from_id.startsWith("user");
-    const message = {
+  };
+}
+
+function botApiMessage(m: ExportMessage, chat: BotApiChat) {
+  const text = plainText(m.text);
+  if (text === "" || !m.from_id) return undefined;
+  const isUser = m.from_id.startsWith("user");
+  const senderChat = {
+    id: -(1_000_000_000_000 + Number(m.from_id.replace(/^\D+/, ""))),
+    type: "channel",
+    title: m.from ?? "",
+  };
+  return {
+    message: {
       message_id: m.id,
       date: Number(m.date_unixtime),
       chat,
-      // A chat speaking for itself (an anonymous admin, a linked channel) is the sender chat.
-      from: isUser ? user(m) : { id: 1087968824, is_bot: true, first_name: "Group" },
-      ...(isUser
-        ? {}
-        : {
-            sender_chat: {
-              id: -(1_000_000_000_000 + Number(m.from_id.replace(/^\D+/, ""))),
-              type: "channel",
-              title: m.from ?? "",
-            },
-          }),
+      from: isUser ? exportUser(m) : ANONYMOUS_SENDER,
+      ...(!isUser && { sender_chat: senderChat }),
       text,
       ...(m.reply_to_message_id !== undefined && {
         reply_to_message: { message_id: m.reply_to_message_id, date: 0, chat },
       }),
-    };
-    updates.push({ update_id: updateId++, message });
-  }
-  return updates;
+    },
+  };
 }
 
-/** Reads `result.json` from an export folder, or says what the folder holds instead. */
 export function readExport(folder: string): ChatExport {
   const file = join(folder, "result.json");
   if (!existsSync(folder)) throw new Error(`No folder ${folder}.`);
