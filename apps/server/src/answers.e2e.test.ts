@@ -19,7 +19,6 @@ import {
 } from "./test-world.ts";
 
 const t0 = new Date("2026-12-20T10:00:00Z");
-// A supergroup id: -100 followed by the id its links use.
 const group = { id: -1000000005001, type: "supergroup" as const };
 const ann = { id: 11, first_name: "Аня" };
 const ivan = { id: 12, first_name: "Иван" };
@@ -49,7 +48,6 @@ const answer = (kind: string, text: string, sources: number[] = []): ModelReply 
 });
 const answering = (reply: ModelReply): Partial<Models> => ({ answer: () => reply });
 
-/** Reads the latest messages the agent was shown and cites the last of them. */
 const citingLatest: Partial<Models> = {
   answer: (request) => {
     const ids = [...promptOf(request).matchAll(/"id":(\d+)/g)].map((m) => Number(m[1]));

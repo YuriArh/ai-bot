@@ -22,12 +22,14 @@
     "label:compare": "pnpm --filter @ai-chat/label-lab run compare",
     "db:migrate": "pnpm --filter @ai-chat/db run migrate",
     "deadcode": "knip",
-    "duplicates": "jscpd apps packages tools"
+    "duplicates": "jscpd apps packages tools",
+    "coverage": "pnpm --filter @ai-chat/server exec vitest run --coverage"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@hono/cli": "1.0.1",
     "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "5.1.2",
     "jscpd": "^5.4.4",
     "knip": "^6.57.0",
     "lefthook": "2.3.3",

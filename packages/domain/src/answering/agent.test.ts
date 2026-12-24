@@ -25,7 +25,6 @@ const source = (id: number, text: string): SourceRow => ({
   msgId: id,
 });
 
-/** A group with messages 1 (recent) and 2 (found by search); 3 exists but no tool shows it. */
 function fakeStore(reads: string[] = []): AnsweringStore {
   const texts: Record<number, string> = { 1: "привет", 2: "берём у Сидорова", 3: "скрытое" };
   return {
@@ -76,7 +75,6 @@ const noSql: SqlRunner = {
   },
 };
 
-/** A model that calls the given tools in order, then answers. */
 function scripted(
   calls: { tool: string; input: unknown }[],
   output: unknown,
@@ -117,7 +115,6 @@ describe("answering a question", () => {
   });
 
   it("shows the newest of the latest messages when they do not all fit, and only those count", async () => {
-    // 50 long messages, ids 1..50 oldest first: more than the tool limit.
     const long = Array.from({ length: 50 }, (_, k) => msg(k + 1, "слово ".repeat(60)));
     const store: AnsweringStore = {
       ...fakeStore(),
@@ -140,7 +137,6 @@ describe("answering a question", () => {
     expect(prompt).toContain('"id":50');
     expect(prompt).not.toContain('"id":1,');
     expect(prompt).toMatch(/earlier rows not shown/);
-    // The oldest was cut, so the model never saw it: citing it is not accepted.
     expect((await ask(model([1]), store)).kind).toBe("not-found");
   });
 

@@ -17,7 +17,6 @@ const msg = (id: number, opts: Partial<WindowMessage> = {}): WindowMessage => ({
   ...opts,
 });
 
-// Messages 1-2 are context, 3-5 are new. One open topic t1 (id 70) with card c1 (id 700).
 const window: Window = {
   groupId: 1 as Window["groupId"],
   chunkId: 5,
@@ -187,7 +186,6 @@ describe("checking the labeling answer", () => {
   });
 
   it("drops a card put in a topic none of its new messages is in", () => {
-    // Message 5 is in new1; a card citing only 5 cannot sit in t1.
     const r = checkAnswer(window, answer({ cards: [card({ topic: "t1", messages: [5] })] }));
     expect(r.ok && r.plan.cards).toHaveLength(0);
     expect(r.ok && r.plan.dropped).toEqual(["card 0: none of its new messages is in its topic"]);

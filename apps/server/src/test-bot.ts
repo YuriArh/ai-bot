@@ -1,4 +1,3 @@
-// A fake getMe answer for tests that build a grammY Bot without the network.
 import type { BotInfo } from "./bot/bot.ts";
 
 export const botInfo: BotInfo = {

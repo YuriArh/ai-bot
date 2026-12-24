@@ -1,6 +1,3 @@
-// Search and vectors against the real database (D50, ADR-0016): tests 12 and 22, messages found
-// through their topic, the embedding job.
-
 import { type Embedder, embedPending, type SearchHit, type SearchQuery } from "@ai-chat/domain";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { axis, fixtures, TEST_EMBEDDER as MODEL, t0 } from "./fixtures.ts";
@@ -35,15 +32,12 @@ describe("hybrid search", () => {
     await setVectors(g, { "Перенос релиза": axis(0), Обед: axis(1), Скидка: axis(2) });
     const s = db.forGroup(g);
 
-    // No word of the question is in the topic: only its meaning (the vector) finds it.
     const meaning = await s.search(query("topics", "когда выпускаем обновление", axis(0)));
     expect(titles(meaning)[0]).toBe("Перенос релиза");
 
-    // The vector points elsewhere; the exact word still brings the topic to the top.
     const word = await s.search(query("topics", "SILVERPALACE1214", axis(1)));
     expect(titles(word)[0]).toBe("Скидка");
 
-    // Without a vector, words alone.
     expect(titles(await s.search(query("topics", "пиццу")))).toEqual(["Обед"]);
   });
 
@@ -54,7 +48,6 @@ describe("hybrid search", () => {
       { title: "Новая тема", messages: ["два"] },
     ]);
     await setVectors(g, { "Старая тема": axis(7), "Новая тема": axis(6) });
-    // What a model switch leaves: a row whose vector is still the old model's.
     await db.sql`update topics set embedding = ${`[${axis(5).join(",")}]`}::vector,
       embedding_model = 'old-embedder' where title = 'Старая тема'`;
 

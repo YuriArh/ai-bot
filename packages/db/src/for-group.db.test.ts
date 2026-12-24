@@ -1,5 +1,3 @@
-// Test 1: forGroup(A) never reads or changes group B.
-
 import type { AnsweringStore, GroupStore, IncomingMessage, Person } from "@ai-chat/domain";
 import { type GroupId, TgChatId, TgMessageId, TgUserId } from "@ai-chat/domain";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -40,7 +38,6 @@ function msg(chatId: number, msgId: number, text: string): IncomingMessage {
   };
 }
 
-/** Everything stored for one group, to compare before and after. */
 async function snapshot(groupId: GroupId) {
   const [group] = await db.sql`select title, last_message_at from groups where id = ${groupId}`;
   const people = await db.sql`select tg_user_id::int, first_name, last_seen_at from members
@@ -50,8 +47,6 @@ async function snapshot(groupId: GroupId) {
   return { group, people, texts };
 }
 
-// One call per method of GroupStore, made on group A with the same chat and message ids that
-// group B has. A new method without a case here fails the coverage check below.
 const calls: Record<
   keyof (GroupStore & AnsweringStore),
   (a: GroupStore & AnsweringStore) => Promise<unknown>
@@ -59,8 +54,6 @@ const calls: Record<
   rename: (a) => a.rename("Новое имя"),
   upsertMember: (a) => a.upsertMember({ ...ann, firstName: "Чужая" }, new Date("2027-01-01")),
   saveMessage: (a) => a.saveMessage(msg(-2, 1, "чужое сообщение")),
-  // Reads only: that they find nothing of group B is checked in search.db.test.ts and
-  // answering.db.test.ts.
   cards: (a) => a.cards({ limit: 10 }),
   messages: async (a) => {
     await a.messages({ limit: 10 });
@@ -68,7 +61,6 @@ const calls: Record<
   },
   members: (a) => a.members(),
   title: (a) => a.title(),
-  // Group B labeled 500 messages this month; group A labeled none.
   labeledThisMonth: async (a) => expect(await a.labeledThisMonth(at)).toBe(0),
   timeline: (a) => a.timeline({ limit: 10 }),
   sources: (a) => a.sources([1, 2, 3]),

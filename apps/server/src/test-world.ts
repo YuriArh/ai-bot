@@ -2,6 +2,7 @@
 // the Telegram Bot API and OpenRouter faked at the HTTP level, and a clock the test moves.
 import { localAnalyticsUrl, openTestDb, testDatabaseUrl } from "@ai-chat/db/testing";
 import { EMBEDDING_DIMENSIONS, type LabelingAnswer } from "@ai-chat/domain";
+import type { ReasoningEffort } from "@ai-chat/llm";
 import type { Every } from "./jobs.ts";
 import { formatLog, type Log } from "./log.ts";
 import { type Server, startServer } from "./server.ts";
@@ -24,9 +25,7 @@ export type ModelReply =
   | { status: number };
 
 export type Models = {
-  /** Answers a labeling request (no tools in the request) from its prompt. */
   label: (prompt: string) => LabelingAnswer | ModelReply;
-  /** Answers each step of the answering agent. */
   answer: (request: ChatRequest, step: number) => ModelReply | Promise<ModelReply>;
 };
 
@@ -40,7 +39,7 @@ export const testDb = openTestDb(TEST_DATABASE);
 export async function startWorld(opts: {
   at: Date;
   models?: Partial<Models>;
-  /** Answers a Bot API call in place of the default success. */
+  reasoning?: ReasoningEffort;
   telegram?: (call: TelegramCall) => Promise<Response | undefined> | Response | undefined;
 }) {
   let clock = opts.at.getTime();
@@ -62,6 +61,7 @@ export async function startWorld(opts: {
     openRouter: {
       apiKey: "k",
       labelingModel: "vendor/labeler",
+      reasoning: opts.reasoning,
       answerModel: "vendor/answerer",
       fetch: openRouter.fetch,
     },
@@ -76,13 +76,13 @@ export async function startWorld(opts: {
     logs,
     telegram: telegram.calls,
     openRouter: openRouter.requests,
+    wire: openRouter.wire,
     models,
     now: () => new Date(clock),
     health: async () => {
       const res = await server.app.request("/health");
       return [res.status, ((await res.json()) as { status: string }).status];
     },
-    /** Delivers an update without waiting for the work it starts. */
     deliver: (update: unknown) => webhook(server, update, SECRET),
     async post(update: unknown, secret: string | null = SECRET) {
       const r = await webhook(server, update, secret);
@@ -155,15 +155,17 @@ const usage = { prompt_tokens: 100, completion_tokens: 10, total_tokens: 110, co
 
 function fakeOpenRouter(models: Models) {
   const requests: ChatRequest[] = [];
+  const wire: { path: string; body: Record<string, unknown> }[] = [];
   const fetch: typeof globalThis.fetch = async (url, init) => {
     const body = JSON.parse(String(init?.body)) as ChatRequest & { input?: string[] };
+    wire.push({ path: new URL(String(url)).pathname, body });
     if (String(url).endsWith("/embeddings")) return embeddings(body.input ?? []);
     requests.push(body);
     if (!body.tools) return chat(asReply(models.label(promptOf(body))), requests.length);
     const step = body.messages.filter((m) => m.tool_calls).length;
     return chat(await models.answer(body, step), requests.length);
   };
-  return { fetch, requests };
+  return { fetch, requests, wire };
 }
 
 function asReply(r: LabelingAnswer | ModelReply): ModelReply {

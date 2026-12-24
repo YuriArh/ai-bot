@@ -12,7 +12,6 @@ const update = textMessage({
   at: new Date("2026-12-20T10:00:00Z"),
 });
 
-/** A bot whose Telegram is faked: the first getUpdates returns one update, later ones wait. */
 function setup(handle: () => Promise<void>) {
   const offsets: unknown[] = [];
   const bot = new Bot("123:fake", { botInfo });
@@ -68,7 +67,6 @@ describe("long polling", () => {
     const stopped = polling.stop().then(() => {
       stopReturned = true;
     });
-    // Give stop() every chance to return early: its confirming getUpdates answers at once.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(stopReturned).toBe(false);
 

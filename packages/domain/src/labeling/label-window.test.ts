@@ -53,7 +53,6 @@ const usage: ModelUsage = {
   costUsd: 0.001,
 };
 
-/** The model stopped at its output limit before a full answer. */
 const CUT = Symbol("cut");
 
 function fakes(

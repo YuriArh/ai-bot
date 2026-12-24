@@ -24,7 +24,6 @@ afterAll(() => db.close());
 beforeEach(() => db.reset());
 
 const unix = (iso: string) => String(new Date(iso).getTime() / 1000);
-// A made-up export in the shape Telegram Desktop writes (no real chat).
 const exported = ChatExport.parse({
   name: "Завод",
   type: "private_supergroup",
@@ -106,7 +105,6 @@ describe("a Telegram Desktop export", () => {
         reply_to_msg_id: null,
       },
     ]);
-    // Added at its first message, more than 14 days ago: the labeling timer leaves it alone.
     expect(await db.labeling.claimNextWindow(new Date("2026-12-21T10:00:00Z"))).toBeUndefined();
   });
 

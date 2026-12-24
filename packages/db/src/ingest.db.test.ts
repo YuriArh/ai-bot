@@ -1,5 +1,3 @@
-// Ingestion against the real database: tests 5, 6, 7 and the update-order cases of the plan.
-
 import { expiryCutoff, GroupId, ingestUpdate } from "@ai-chat/domain";
 import {
   botMembership,
@@ -46,7 +44,6 @@ describe("joining and leaving", () => {
     const first = await add();
     expect(first).toMatchObject({ kind: "joined", chatId: -4001 });
     if (first.kind !== "joined") return;
-    // The same update delivered twice, then a promotion to admin: one group, one notice.
     expect(await add()).toMatchObject({ kind: "joined", groupId: first.groupId });
     await ingest(
       botMembership({ chat: group, by: ann, bot, from: "member", to: "administrator", at: t0 }),
@@ -72,7 +69,6 @@ describe("joining and leaving", () => {
     expect(await db.system.purgeRemovedBefore(expiryCutoff(days(6)))).toBe(0);
     expect(await texts()).toEqual(["Решили выпускать в пятницу"]);
 
-    // Back after 3 days: same group, history kept, the notice is due again.
     const back = await add(group, days(3));
     expect(back).toMatchObject({ kind: "joined" });
     expect(await groupsRows()).toMatchObject([{ status: "active", welcomed_at: null }]);
@@ -210,7 +206,6 @@ describe("supergroup migration", () => {
     await ingest(m.inOldGroup);
     await expectMigrated();
     await say(1, "в супергруппе", supergroup, later(11));
-    // Message id 1 exists in both chats: both are kept.
     expect(await texts()).toEqual(["в супергруппе", "в обычной группе"]);
   });
 
@@ -234,7 +229,6 @@ describe("supergroup migration", () => {
   });
 
   it("merges a group already made for the supergroup", async () => {
-    // The bot heard about the supergroup (membership) before either service message.
     await add(supergroup, later(10));
     await say(2, "в супергруппе", supergroup, later(11));
     await ingest(m.inOldGroup);
