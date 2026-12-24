@@ -41,7 +41,9 @@ export type BotDeps = {
   now: () => Date;
   log: Log;
   background: Background;
-  answers?: AnswerQueue;
+  answers?: AnswerQueue | undefined;
+  /** Tests replace the network. */
+  fetch?: typeof globalThis.fetch | undefined;
 };
 
 export function replyIn(api: Api) {
@@ -53,11 +55,12 @@ export function replyIn(api: Api) {
   };
 }
 
-export function createBot({ token, botInfo, db, now, log, background, answers }: BotDeps): Bot {
+export function createBot(deps: BotDeps): Bot {
+  const { token, botInfo, db, now, log, background, answers } = deps;
   // Every bot has a username; the notice and the mention of a question need it.
   if (!botInfo.username) throw new Error("getMe returned no username");
   const username: string = botInfo.username;
-  const bot = new Bot(token, { botInfo });
+  const bot = new Bot(token, { botInfo, client: { fetch: deps.fetch } });
 
   bot.on(ALLOWED_UPDATES, async (ctx) => {
     const result = await ingestUpdate(db.system, ctx.update, now());

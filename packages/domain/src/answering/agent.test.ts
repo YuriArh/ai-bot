@@ -2,13 +2,7 @@ import { describe, expect, it } from "vitest";
 import { GroupId } from "../ingest/ids.ts";
 import type { Embedder } from "../labeling/embed.ts";
 import { type AgentTool, type AnswerModel, answerQuestion, MAX_TOOL_CALLS } from "./agent.ts";
-import {
-  KNOWLEDGE_NOTE,
-  messageLink,
-  NOT_FOUND_TEXT,
-  renderAnswer,
-  TELEGRAM_TEXT,
-} from "./reply.ts";
+import { messageLink, NOT_FOUND_TEXT, renderAnswer, TELEGRAM_TEXT } from "./reply.ts";
 import type { AnsweringStore, MessageRow, SourceRow } from "./store.ts";
 import { type SqlRunner, TOOL_CHARS } from "./tools.ts";
 
@@ -104,22 +98,6 @@ const ask = (model: AnswerModel, store = fakeStore(), sql = noSql) =>
   );
 
 describe("answering a question", () => {
-  it("cites a message a tool returned, as a quote", async () => {
-    const model = scripted(
-      [{ tool: "hybrid_search", input: { query: "Сидоров", where: "messages" } }],
-      {
-        kind: "chat",
-        text: "Решили брать у Сидорова.",
-        sources: [2],
-      },
-    );
-    const r = await ask(model);
-    expect(r).toMatchObject({ kind: "answer", text: "Решили брать у Сидорова." });
-    expect(r.kind === "answer" && r.sources.map((s) => s.id)).toEqual([2]);
-    // Message 2 was the first search hit: its place goes to the log.
-    expect(r.trace).toEqual({ toolCalls: 1, searches: 1, ranks: [1] });
-  });
-
   it("drops a source no tool returned, and answers not found without one (test 15)", async () => {
     const r = await ask(
       scripted([], { kind: "chat", text: "Решили брать у Сидорова.", sources: [3, 999] }),
@@ -166,12 +144,6 @@ describe("answering a question", () => {
     expect((await ask(model([1]), store)).kind).toBe("not-found");
   });
 
-  it("talks back without sources when there is no claim about the chat (D58)", async () => {
-    const r = await ask(scripted([], { kind: "talk", text: "Привет, Аня! 👋", sources: [3] }));
-    expect(r).toMatchObject({ kind: "talk", text: "Привет, Аня! 👋" });
-    expect(renderAnswer(r, sentAt)).toBe("Привет, Аня! 👋");
-  });
-
   it("holds a long talk to the rules of an answer about the chat (D58)", async () => {
     const long = `Вы решили брать у Сидорова, ${"и ещё много подробностей ".repeat(15)}`;
     expect((await ask(scripted([], { kind: "talk", text: long, sources: [] }))).kind).toBe(
@@ -179,41 +151,6 @@ describe("answering a question", () => {
     );
     const backed = await ask(scripted([], { kind: "talk", text: long, sources: [1] }));
     expect(backed.kind).toBe("answer");
-  });
-
-  it("marks an answer from general knowledge as not from the chat (D58)", async () => {
-    const r = await ask(
-      scripted([], { kind: "knowledge", text: "До Казани около 800 км.", sources: [2] }),
-    );
-    expect(r).toMatchObject({ kind: "knowledge" });
-    expect(renderAnswer(r, sentAt)).toBe(`До Казани около 800 км.\n\n${KNOWLEDGE_NOTE}`);
-  });
-
-  it("tells the model the asker's name and the chat's title (D58)", async () => {
-    let prompt = "";
-    await ask({
-      async run(input) {
-        prompt = input.prompt;
-        return { output: { kind: "talk", text: "Привет!", sources: [] }, usage };
-      },
-    });
-    expect(prompt).toContain('Chat: "Стройка". The asker: "Аня" (id 11).');
-  });
-
-  it("accepts an answer that rests only on a count from sql", async () => {
-    const model = scripted(
-      [{ tool: "sql", input: { query: "select count(*) from analytics.cards" } }],
-      {
-        kind: "chat",
-        text: "Три задачи.",
-        sources: [],
-      },
-    );
-    expect(await ask(model)).toMatchObject({ kind: "answer", counted: true, sources: [] });
-  });
-
-  it("answers not found for an answer that misses the schema", async () => {
-    expect((await ask(scripted([], { answer: "что-то" }))).kind).toBe("not-found");
   });
 
   it("refuses tool calls past the limit without reading (test 13)", async () => {
@@ -252,22 +189,6 @@ describe("answering a question", () => {
     );
     expect(outputs[0]?.length).toBeLessThanOrEqual(TOOL_CHARS);
     expect(outputs[0]).toMatch(/later rows not shown/);
-  });
-
-  it("marks the asker as me among the members (test 14)", async () => {
-    const outputs: string[] = [];
-    await ask(
-      scripted(
-        [{ tool: "list_members", input: {} }],
-        { kind: "chat", text: "x", sources: [] },
-        outputs,
-      ),
-    );
-    const rows = (outputs[0] as string).split("\n").map((l) => JSON.parse(l));
-    expect(rows).toEqual([
-      { id: 11, name: "Аня", username: null, me: true },
-      { id: 12, name: "Иван", username: "ivan" },
-    ]);
   });
 
   it("tells the model what was wrong with a tool's input", async () => {

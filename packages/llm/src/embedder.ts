@@ -11,7 +11,10 @@ export const EMBEDDING_TIMEOUT_MS = 30_000;
 const Vectors = (count: number) =>
   z.array(z.array(z.number().finite()).length(EMBEDDING_DIMENSIONS)).length(count);
 
-export function embedder(opts: { apiKey: string; fetch?: typeof globalThis.fetch }): Embedder {
+export function embedder(opts: {
+  apiKey: string;
+  fetch?: typeof globalThis.fetch | undefined;
+}): Embedder {
   const model = openRouter(opts.apiKey, opts.fetch).embedding(EMBEDDING_MODEL);
   return {
     model: EMBEDDING_MODEL,

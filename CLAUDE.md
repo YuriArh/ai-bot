@@ -65,6 +65,8 @@ Read `docs/plan/bot-system-plan.md` (decisions D1–D54, phases, data model, tes
 
 ## Owner's rules
 
+- Work goes on a branch per stage (`stage/<name>`), never on `main`. Commit there; at the end of the stage write the PR description (what changed, how it was checked, what `reviewer` found, which files to read closely). The owner pushes the branch, the PR is opened with `gh pr create`, and the owner reads the diff and merges it. Agents never push and never merge.
+
 - Secrets live in `.env.local` (gitignored), put there by the owner; never ask for them in chat. Production keys never enter this checkout.
 - Anything touching real chats, real users or the owner's chat export (`data/`, gitignored) runs only after the owner says «го».
 - Use the dev bot with privacy mode disabled before it is added to a group; the production bot comes in phase 4.

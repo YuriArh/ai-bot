@@ -32,7 +32,7 @@ type Run = Parameters<AnswerModel["run"]>[0];
 export function answerModel(opts: {
   apiKey: string;
   model: string;
-  fetch?: typeof globalThis.fetch;
+  fetch?: typeof globalThis.fetch | undefined;
 }): AnswerModel {
   const chat = openRouter(opts.apiKey, opts.fetch).chat(opts.model);
   return {

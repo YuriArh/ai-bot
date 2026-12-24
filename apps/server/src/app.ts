@@ -7,7 +7,7 @@ export type AppDeps = {
   /** Without it, `/health` is always ok. */
   healthy?: () => Promise<boolean>;
   /** No secret, no route. */
-  webhook?: { bot: Bot; secret: string };
+  webhook?: { bot: Bot; secret: string } | undefined;
   log?: Log;
 };
 

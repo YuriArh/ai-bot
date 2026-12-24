@@ -23,8 +23,8 @@ export function labelingModel(opts: {
    * Reasoning is paid from the same output limit as the answer: left at their default, DeepSeek and
    * GLM spent all of it thinking. Omitted, the model's own default applies (Anthropic: no reasoning).
    */
-  reasoning?: ReasoningEffort;
-  fetch?: typeof globalThis.fetch;
+  reasoning?: ReasoningEffort | undefined;
+  fetch?: typeof globalThis.fetch | undefined;
 }): LabelingModel {
   const chat = openRouter(opts.apiKey, opts.fetch).chat(
     opts.model,

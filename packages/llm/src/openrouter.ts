@@ -4,7 +4,7 @@ type Reasoning = NonNullable<OpenRouterProviderOptions["reasoning"]>;
 
 // Every request goes only to providers that neither store nor train on the data and support every
 // parameter sent, so one that would ignore the JSON schema is skipped.
-export function openRouter(apiKey: string, fetch?: typeof globalThis.fetch) {
+export function openRouter(apiKey: string, fetch?: typeof globalThis.fetch | undefined) {
   const provider = createOpenRouter({ apiKey, compatibility: "strict", ...(fetch && { fetch }) });
   const privacy = { data_collection: "deny" as const, zdr: true, require_parameters: true };
   const routing = { provider: privacy, usage: { include: true } };
