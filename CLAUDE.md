@@ -13,7 +13,8 @@ The owner writes in Russian: reply in Russian, and write docs in Russian.
 ## Commands
 
 ```sh
-pnpm check                 # typecheck + Biome + tests: run before every commit (it must exit 0; needs pnpm db:start)
+pnpm check                 # typecheck + Biome + knip + jscpd + tests: run before every commit (it must exit 0; needs pnpm db:start)
+pnpm deadcode / duplicates # knip (unused files, exports, deps) / jscpd (copy-paste)
 pnpm format                # Biome: apply formatting, import order and safe fixes
 pnpm dev                   # server in watch mode, dev bot by long polling (D41); reads .env.local
 pnpm db:start / db:stop    # local Postgres 17 + pgvector container (compose.yaml)
@@ -47,7 +48,7 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disabl
 ## Standards, hooks and subagents
 
 - Engineering standards (OWASP LLM Top 10, ASVS, RFC 9457, supply chain, logs): `docs/engineering/standards.md`.
-- Claude Code hooks block reading `.env*` and `data/` and bypassing commit checks; Biome formats every edited file. lefthook runs gitleaks, squawk and `pnpm check` on `git commit`; if it fails, fix the cause, never skip it.
+- Claude Code hooks block reading `.env*` and `data/` and bypassing commit checks; Biome formats every edited file; at the end of a turn with uncommitted changes, typecheck and Biome must pass. lefthook runs gitleaks, squawk, `pnpm audit` (when the lockfile changed) and `pnpm check` on `git commit`; if it fails, fix the cause, never skip it.
 - Subagents: `reviewer` (fresh read-only review of a stage, before the commit that closes it) and `docs-checker` (verify a claim about an external API against official docs before relying on it).
 
 ## Architecture rules (from the plan and ADRs)

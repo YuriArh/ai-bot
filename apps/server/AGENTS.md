@@ -6,7 +6,7 @@ Checked against hono.dev docs and `docs/MIGRATION.md` (v4 → v5), read 2026-12-
 
 - Routes are built in `createApp()` (`src/app.ts`) with no side effects: no DB connection, no bot start, no timers. Dependencies (db, bot, clock) come in as arguments; `src/index.ts` wires them and calls `serve()`.
 - One sub-router per area (`health`, `webhook`, `api/groups`, …), each a chained `new Hono().get(...).post(...)`, mounted with chained `.route()`. Chaining keeps the RPC type: `export type AppType = typeof routes`. A handler added without chaining, or a `.then()` chain, loses the type the mini-app client (`hc<AppType>`) relies on.
-- The mini-app API returns `c.json(...)` with explicit statuses (`c.json({ error }, 404)`), not `c.notFound()`, which is untyped.
+- Routes follow the REST rules in the root `AGENTS.md` (resources, methods, status codes). The mini-app API returns `c.json(...)` with explicit statuses, and errors as RFC 9457 problem details (`c.json(problem, 404)` with `application/problem+json`), not `c.notFound()`, which is untyped.
 
 ## Input
 
@@ -30,6 +30,6 @@ Checked against hono.dev docs and `docs/MIGRATION.md` (v4 → v5), read 2026-12-
 
 ## Testing and checking
 
-- Tests call `app.request(path, init)` or `testClient(app)` from `hono/testing`, with fakes for db, Telegram and the model. No network.
+- Tests are end to end (root `AGENTS.md`, reverse pyramid): `app.request(path, init)` or `testClient(app)` from `hono/testing` against the real test database, with only the Telegram Bot API and OpenRouter faked at the HTTP level. No real network.
 - To try a route by hand: `pnpm exec hono request <path> apps/server/src/app.ts` (see AGENTS.md).
 - Runtime adapter is `@hono/node-server`; v5 needs Node ≥ 22.12 and ESM.

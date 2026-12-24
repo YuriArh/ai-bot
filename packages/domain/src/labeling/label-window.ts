@@ -17,7 +17,7 @@ export type ModelUsage = {
  * One model call's outcome: an answer that should match `LabelingAnswer`, or a call stopped at its
  * output limit before a full answer (asking the same again would be cut again). Both are paid.
  */
-export type ModelAnswer =
+type ModelAnswer =
   { kind: "answer"; output: unknown; usage: ModelUsage } | { kind: "cut"; usage: ModelUsage };
 
 /**

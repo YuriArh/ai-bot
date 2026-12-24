@@ -36,7 +36,7 @@ export function labelingHealth(db: Database, now: () => Date): () => Promise<boo
   return async () => !labelingIsBehind(await db.labeling.oldestWaiting(now()), now());
 }
 
-export const RETAIN_EVERY_MS = 24 * 60 * 60 * 1000;
+const RETAIN_EVERY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Daily: deletes messages older than 12 months that no card cites, the topics left empty, and old
@@ -61,10 +61,10 @@ export function startRetention(deps: {
 
 export const LABEL_EVERY_MS = 60 * 1000;
 /** Windows labeled per tick at most, so one busy group cannot hold the timer for long. */
-export const WINDOWS_PER_TICK = 20;
+const WINDOWS_PER_TICK = 20;
 
 /** Embedding calls per tick at most, after the windows. */
-export const EMBED_BATCHES_PER_TICK = 20;
+const EMBED_BATCHES_PER_TICK = 20;
 
 /**
  * Every minute: labels the windows that are due, one after another, until none is left; then

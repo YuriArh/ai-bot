@@ -1,7 +1,7 @@
 // Rules of a group's life: added, removed, returned, deleted. Pure; the clock is passed in.
 
 /** A removed group's records are deleted this long after removal (the notice promises 7 days). */
-export const KEEP_AFTER_REMOVAL_MS = 7 * 24 * 60 * 60 * 1000;
+const KEEP_AFTER_REMOVAL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type GroupState = { status: "active" } | { status: "removed"; removedAt: Date };
 

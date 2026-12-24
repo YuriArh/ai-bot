@@ -19,7 +19,7 @@ export type IncomingMessage = {
  * Who wrote it. An anonymous admin or a channel post forwarded into the group comes from a
  * service account (GroupAnonymousBot, Telegram); the real author is the sender chat.
  */
-export type Author =
+type Author =
   { kind: "user"; user: Person } | { kind: "chat"; senderChatId: TgChatId; title: string };
 
 export type Person = {

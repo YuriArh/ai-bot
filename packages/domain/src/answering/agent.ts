@@ -142,7 +142,7 @@ function filtersOf(input: {
  * says which end survives the cut; `shown` are the indexes of the rows the model will see, so only
  * those count as seen.
  */
-export function fitRows(
+function fitRows(
   rows: unknown[],
   header?: string,
   keep: "first" | "last" = "first",

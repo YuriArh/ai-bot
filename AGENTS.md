@@ -38,8 +38,30 @@ The app file for Hono CLI is `apps/server/src/app.ts`, e.g. `pnpm exec hono requ
 - Make invalid states unrepresentable: discriminated unions instead of boolean flags and optional fields that only go together.
 - Fail fast on programmer errors; handle expected failures (Telegram 403, a model timeout) explicitly, by type.
 - Prefer pure functions and immutable values; side effects at the edges.
-- Names say what a thing is; comments say why, never what. No dead or commented-out code.
-- Tests check behaviour through public interfaces and fail if it breaks.
+- The code is the context: a reader learns what it does from names, types and small functions, not from comments. No dead or commented-out code (knip checks unused files, exports and dependencies).
+- Functions are short and read top-down: at most 40 lines and cognitive complexity 15 (Biome enforces both). A long function is split into named steps.
+- No bypasses: no `any`, no non-null `!`, no `@ts-ignore`, no `.skip`/`.only` in tests, no loosened types or checks to make something pass. A Biome suppression states its reason, and only for a case the rule gets wrong.
+
+### Comments
+
+- By default, write no comment. When code seems to need one, first rename, extract a function with a telling name, or express the rule as a type.
+- A comment is allowed only for what the code cannot say: the behaviour of something outside (Telegram, a provider, Postgres), an agreed workaround with its upstream link and removal condition, or a decision reference (`D47`) where the code would otherwise look wrong. One line where one line will do.
+- No doc comments that restate a signature or a name; no comments in tests: the test name states the behaviour.
+
+### Tests: a reverse pyramid
+
+- Most tests are end to end: a request comes in at the outermost surface (the webhook, a mini-app API route, a timer tick on a fake clock) and the test checks what leaves the system (the reply sent to Telegram, the API response, the rows stored). Only the outside network is faked: the Telegram Bot API and OpenRouter, at the HTTP level. Everything inside is real: grammY, the domain, `packages/llm`, Postgres.
+- New behaviour gets an end-to-end test first. A unit test is written only for a pure rule with many input cases, where an end-to-end test per case would be slow (normalization, card checks, date rules).
+- A unit test whose behaviour an end-to-end test covers is deleted, once breaking the code fails the end-to-end test.
+- Tests check behaviour through public surfaces and fail if it breaks. Integration tests between two inner layers are not written for now.
+
+### HTTP API: RESTful
+
+- The server's HTTP API (the mini-app API and any later one) follows REST: paths name resources as plural nouns (`/api/groups/:groupId/questions`), never verbs; an action is a resource you create (`POST /questions`, not `/ask`).
+- Methods keep their meaning: `GET` reads and changes nothing, `POST` creates, `PATCH` changes part of a resource, `PUT` replaces it, `DELETE` removes it; `PUT` and `DELETE` are idempotent.
+- Status codes say what happened: `200`, `201` with `Location`, `204`, `400`/`422` bad input, `401` no valid `initData`, `403` not a member, `404`, `409` conflict. Errors are RFC 9457 `application/problem+json`.
+- Collections are paged with a cursor in the query string. No version prefix while the mini-app is the only client and ships with the server.
+- Endpoints whose shape someone else defines (the Telegram webhook, `/health`) are not resources and keep that shape.
 
 ## Reviews
 
@@ -47,4 +69,5 @@ The app file for Hono CLI is `apps/server/src/app.ts`, e.g. `pnpm exec hono requ
 - Never invent problems to have something to say: no speculative "could be", no style preferences presented as defects, no padding to fill severity levels.
 - A finding must matter for this change and this product: it breaks behaviour, security, stored records, the plan's decisions or the rules in these files.
 - If you cannot verify something, it is not a finding; at most list it once as an open question with what would settle it.
+- These rules count as findings: a comment the code could replace by a name, a function over the Biome limits kept by a suppression, a unit test where an end-to-end test belongs, a route that breaks the REST rules.
 - If nothing is wrong, say so in one line. A clean review is a valid result.

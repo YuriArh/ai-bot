@@ -1,0 +1,15 @@
+{
+  "threshold": 3,
+  "minTokens": 60,
+  "reporters": ["console"],
+  "pattern": "**/*.ts",
+  "ignore": [
+    "**/node_modules/**",
+    "**/*.test.ts",
+    "**/migrations/**",
+    "**/testing/**",
+    "**/test-*.ts"
+  ],
+  "gitignore": true,
+  "absolute": false
+}

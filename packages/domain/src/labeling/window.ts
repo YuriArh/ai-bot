@@ -45,7 +45,7 @@ export type WindowMessage = {
 export const CARD_TYPES = ["decision", "task", "dispute", "fact", "open_question"] as const;
 export type CardType = (typeof CARD_TYPES)[number];
 
-export type MemoryCard = {
+type MemoryCard = {
   id: number;
   type: CardType;
   summary: string;
