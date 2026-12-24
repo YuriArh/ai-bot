@@ -1,11 +1,3 @@
-<!-- hono-cli:start -->
-## Hono CLI
-
-- Verify changes with Hono CLI instead of a browser or curl: `pnpm exec hono request <path>`, `pnpm exec hono batch -` for flows. Run `pnpm exec hono --help` first.
-<!-- hono-cli:end -->
-
-The app file for Hono CLI is `apps/server/src/app.ts`, e.g. `pnpm exec hono request /health apps/server/src/app.ts`.
-
 ## Engineering principles (all code in this repo)
 
 ### Bugs: fix the cause, not the symptom
@@ -61,14 +53,6 @@ The app file for Hono CLI is `apps/server/src/app.ts`, e.g. `pnpm exec hono requ
 - New behaviour gets an end-to-end test first. A unit test is written only for a pure rule with many input cases, where an end-to-end test per case would be slow (normalization, card checks, date rules).
 - A unit test whose behaviour an end-to-end test covers is deleted, once breaking the code fails the end-to-end test.
 - Tests check behaviour through public surfaces and fail if it breaks. Integration tests between two inner layers are not written for now.
-
-### HTTP API: RESTful
-
-- The server's HTTP API (the mini-app API and any later one) follows REST: paths name resources as plural nouns (`/api/groups/:groupId/questions`), never verbs; an action is a resource you create (`POST /questions`, not `/ask`).
-- Methods keep their meaning: `GET` reads and changes nothing, `POST` creates, `PATCH` changes part of a resource, `PUT` replaces it, `DELETE` removes it; `PUT` and `DELETE` are idempotent.
-- Status codes say what happened: `200`, `201` with `Location`, `204`, `400`/`422` bad input, `401` no valid `initData`, `403` not a member, `404`, `409` conflict. Errors are RFC 9457 `application/problem+json`.
-- Collections are paged with a cursor in the query string. No version prefix while the mini-app is the only client and ships with the server.
-- Endpoints whose shape someone else defines (the Telegram webhook, `/health`) are not resources and keep that shape.
 
 ## Reviews
 
