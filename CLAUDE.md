@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Telegram bot that stores a group chat's messages, labels them into cards (decisions, facts, disputes), and answers questions about the chat in the group (`@bot …` or a reply to the bot; no commands for now, D57) and in a Telegram mini-app opened from the private chat with the bot. Status: phase 1 of `docs/plan/bot-system-plan.md` (ingestion: schema, `forGroup`, webhook and dev polling, group lifecycle) is closed, see `docs/plan/phase-1-db-ingest.md`; phase 2 (labeling, search, answers) is approved and in progress per `docs/plan/phase-2-labeling-search-answers.md`.
+A Telegram bot that stores a group chat's messages, labels them into cards (decisions, facts, disputes), and answers questions about the chat in the group (`@bot …` or a reply to the bot; no commands for now, D57) and in a Telegram mini-app opened from the private chat with the bot. Status: phase 1 of `docs/plan/bot-system-plan.md` (ingestion: schema, `forGroup`, webhook and dev polling, group lifecycle) is closed, see `docs/plan/phase-1-db-ingest.md`; phase 2 (labeling, search, answers in the group, limits, retention, `/health`) is closed, see `docs/plan/phase-2-labeling-search-answers.md` («Итог»); phase 3 (mini-app) is next.
 
 The owner writes in Russian: reply in Russian, and write docs in Russian.
 
