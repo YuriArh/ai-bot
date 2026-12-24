@@ -14,12 +14,9 @@ The owner writes in Russian: reply in Russian, and write docs in Russian.
 
 ```sh
 pnpm check                 # typecheck + Biome + knip + jscpd + tests: run before every commit (it must exit 0; needs pnpm db:start)
-pnpm deadcode / duplicates # knip (unused files, exports, deps) / jscpd (copy-paste)
-pnpm format                # Biome: apply formatting, import order and safe fixes
 pnpm dev                   # server in watch mode, dev bot by long polling (D41); reads .env.local
 pnpm db:start / db:stop    # local Postgres 17 + pgvector container (compose.yaml)
 pnpm db:generate / db:migrate                    # drizzle-kit migration from the schema / apply (forward only)
-pnpm db:studio                                   # Drizzle Studio on the local DB (https://local.drizzle.studio)
 pnpm export:import <export folder>               # Telegram Desktop JSON export of one chat -> local dev DB (sleeping group)
 pnpm label:compare <export folder> [--go]        # price estimate; with --go (owner's «го») 3 models label it -> compare.html beside the export
 pnpm --filter @ai-chat/server exec vitest run src/e2e/webhook.test.ts -t "<test name>"   # one test
@@ -37,11 +34,8 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disabl
   - `packages/db` (`@ai-chat/db`): the only code that touches the database (schema, `createDb` with `forGroup`/`system`, migrator, `migrations/`); implements the domain's store interfaces. Test databases: `@ai-chat/db/testing`.
   - `packages/llm` (`@ai-chat/llm`): the only code that imports the AI SDK and OpenRouter; implements the domain's model interfaces with the privacy routing flags on every request.
   - `packages/env` (`@ai-chat/env`): `loadConfig()` (zod). Errors name the bad variables, never their values. Add new variables there.
-  - `packages/typescript-config`: the shared `base.json` every `tsconfig.json` extends.
   - `tools/label-lab` (`@ai-chat/label-lab`): development only, never deployed: export import and the model comparison (D54); its scratch database is `ai_chat_lab`.
-- Packages are consumed as TypeScript source: each exports `./src/index.ts`, imports use `.ts` extensions (`allowImportingTsExtensions`, `verbatimModuleSyntax`), nothing is built; `tsx` runs it. TypeScript 7, strict with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
 - `createApp()` builds routes without side effects so tests use `app.request()`; `index.ts` does the wiring and `serve()`. The default export in `app.ts` exists only for Hono CLI.
-- Biome is the linter and formatter (no ESLint/Prettier).
 - Plain Postgres, no Supabase (D37, ADR-0008); Drizzle ORM and drizzle-kit migrations (D38, ADR-0009).
 - Code rules per area live in folder `AGENTS.md` files, each with a `CLAUDE.md` that imports it: `apps/server` (Hono 5), `apps/miniapp` (React), `packages/domain` (pure domain), `packages/db` (migrations and SQL), `packages/llm` (model calls).
 
