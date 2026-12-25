@@ -22,7 +22,7 @@ BUILD = OUT / ".build"
 RENDER, WEB = OUT / "render", OUT / "web"
 SIZES = (512, 384)
 SPRITE_COLS, SPRITE_ROWS = 4, 4
-# The page bobs a resting pose with CSS, so the character hovers and its shadow stays in the bottom 15 %.
+# The shadow must stay in the bottom 15 % of the frame so no pose crops it (brief, section 9).
 FLOOR_Z, SHADOW_TOP = -0.55, 0.85
 # Past this depth the floor would show behind the character and leave a grey rim on its fur.
 FLOOR_BACK = 0.62

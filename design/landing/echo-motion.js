@@ -1,3 +1,4 @@
+// Mirrors design/mascot/manifest.json, the source of truth; the Astro build imports it instead.
 const ORDER = ["hello", "search", "found", "remember", "secure", "invite"];
 const FRAMES = 16;
 const COLS = 4;
@@ -29,10 +30,17 @@ const visibleHeight = (el) => {
 const still = (pose) => ({ image: `url(img/${pose}.webp)`, pos: "0 0", size: "100% 100%" });
 
 function preload() {
+  const sprites = !reduceMotion && !navigator.connection?.saveData;
   ORDER.forEach((pose, i) => {
     new Image().src = `img/${pose}.webp`;
-    if (i) new Image().src = `sprites/${ORDER[i - 1]}-${pose}-512.avif`;
+    if (sprites && i) new Image().src = `sprites/${ORDER[i - 1]}-${pose}-512.avif`;
   });
+}
+
+function poseNow() {
+  const step = motion.step;
+  if (!step) return motion.pose;
+  return step.rev ? step.a : step.b;
 }
 
 function stickerSeat() {
@@ -98,7 +106,7 @@ function go(seat) {
     teleport(seat);
     return;
   }
-  motion.steps = poseSteps(motion.pose, seat.dataset.pose);
+  motion.steps = poseSteps(poseNow(), seat.dataset.pose);
   st.crouch = CROUCH_SECONDS;
   wake();
 }
@@ -264,9 +272,11 @@ function watchScroll() {
   });
 }
 
-preload();
 watchSections();
 watchScroll();
-addEventListener("load", place);
+addEventListener("load", () => {
+  place();
+  preload();
+});
 document.fonts?.ready.then(place);
 place();

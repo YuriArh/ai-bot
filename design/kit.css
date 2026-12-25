@@ -149,11 +149,6 @@ p {
   color: var(--color-ink);
 }
 
-.quote .meta .link {
-  color: var(--color-accent);
-  text-decoration: none;
-}
-
 .panel {
   border-radius: var(--radius-panel);
   background: var(--color-soft);
