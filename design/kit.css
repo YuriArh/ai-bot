@@ -1,0 +1,155 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+.wrap {
+  width: var(--layout-wrap);
+  margin: 0 auto;
+  position: relative;
+}
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: var(--tracking-display);
+}
+
+.kicker {
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.btn {
+  height: var(--height-button);
+  padding: 0 28px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+  display: inline-flex;
+  align-items: center;
+  font: 700 17px / 1 var(--font-text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn.sm {
+  height: var(--height-button-small);
+  padding: 0 20px;
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.sticker {
+  position: relative;
+  border-radius: var(--radius-sticker);
+  padding: 34px 32px;
+  min-height: 210px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  transition:
+    opacity var(--duration-sticker),
+    transform var(--duration-sticker);
+}
+
+.sticker.pink {
+  background: var(--color-sticker-pink);
+}
+
+.sticker.butter {
+  background: var(--color-sticker-butter);
+}
+
+.sticker.lilac {
+  background: var(--color-sticker-lilac);
+}
+
+.sticker b {
+  font-size: var(--text-sticker-title);
+}
+
+.sticker span {
+  font-size: var(--text-body);
+  line-height: 1.45;
+  color: var(--color-muted);
+}
+
+.bubble {
+  background: var(--color-surface);
+  border-radius: var(--radius-bubble);
+  padding: 14px 18px;
+  box-shadow: var(--shadow-bubble);
+  font-size: var(--text-body);
+  line-height: 1.45;
+}
+
+.bubble.from-member {
+  border-bottom-left-radius: var(--radius-bubble-tail);
+}
+
+.bubble.from-echo {
+  border-bottom-right-radius: var(--radius-bubble-tail);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bubble .who {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-sample-author);
+}
+
+.bubble.from-echo .who {
+  color: var(--color-accent);
+}
+
+.mention {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.quote {
+  border-left: 3px solid var(--color-fur);
+  padding: 2px 0 2px 12px;
+  font-size: var(--text-quote);
+  line-height: 1.4;
+}
+
+.quote .meta {
+  display: block;
+  font-size: var(--text-caption);
+  color: var(--color-muted);
+}
+
+.quote .meta b {
+  color: var(--color-ink);
+}
+
+.panel {
+  border-radius: var(--radius-panel);
+  background: var(--color-soft);
+}

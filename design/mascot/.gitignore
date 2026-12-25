@@ -1,0 +1,9 @@
+# Rendered output: rebuild with `blender -b -P design/mascot/echo.py -- all`
+.build/
+echo.blend
+echo.blend1
+stills/
+render/
+web/
+avatar/
+contact-sheet.png

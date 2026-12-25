@@ -1,0 +1,49 @@
+{
+  "fps": 24,
+  "sizes": [512, 384],
+  "formats": ["avif", "webp"],
+  "poses": ["hello", "search", "found", "remember", "secure", "invite"],
+  "stills": "web/stills/{pose}-{size}.{format}",
+  "transitions": [
+    {
+      "from": "hello",
+      "to": "search",
+      "sprite": "web/sprites/hello-search-{size}.{format}",
+      "frames": 16,
+      "cols": 4,
+      "rows": 4
+    },
+    {
+      "from": "search",
+      "to": "found",
+      "sprite": "web/sprites/search-found-{size}.{format}",
+      "frames": 16,
+      "cols": 4,
+      "rows": 4
+    },
+    {
+      "from": "found",
+      "to": "remember",
+      "sprite": "web/sprites/found-remember-{size}.{format}",
+      "frames": 16,
+      "cols": 4,
+      "rows": 4
+    },
+    {
+      "from": "remember",
+      "to": "secure",
+      "sprite": "web/sprites/remember-secure-{size}.{format}",
+      "frames": 16,
+      "cols": 4,
+      "rows": 4
+    },
+    {
+      "from": "secure",
+      "to": "invite",
+      "sprite": "web/sprites/secure-invite-{size}.{format}",
+      "frames": 16,
+      "cols": 4,
+      "rows": 4
+    }
+  ]
+}
