@@ -1,0 +1,34 @@
+---
+import "@fontsource/onest/cyrillic-400.css";
+import "@fontsource/onest/latin-400.css";
+import "@fontsource/onest/cyrillic-500.css";
+import "@fontsource/onest/latin-500.css";
+import "@fontsource/onest/cyrillic-600.css";
+import "@fontsource/onest/latin-600.css";
+import "@fontsource/onest/cyrillic-700.css";
+import "@fontsource/onest/latin-700.css";
+import "@fontsource/unbounded/cyrillic-700.css";
+import "@fontsource/unbounded/latin-700.css";
+import "../../../../design/tokens.css";
+import "../../../../design/kit.css";
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <title>{title}</title>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

@@ -15,6 +15,7 @@ The owner writes in Russian: reply in Russian, and write docs in Russian.
 ```sh
 pnpm check                 # typecheck + Biome + knip + jscpd + tests: run before every commit (it must exit 0; needs pnpm db:start)
 pnpm dev                   # server in watch mode, dev bot by long polling (D41); reads .env.local
+pnpm dev:landing / build:landing                 # Astro landing (apps/landing): dev server / static build to dist/
 pnpm db:start / db:stop    # local Postgres 17 + pgvector container (compose.yaml)
 pnpm db:generate / db:migrate                    # drizzle-kit migration from the schema / apply (forward only)
 pnpm export:import <export folder>               # Telegram Desktop JSON export of one chat -> local dev DB (sleeping group)
@@ -29,7 +30,8 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disabl
 
 - pnpm workspace with Turborepo (D42, `turbo.json`): `typecheck`, `test` and `dev` of the packages run through `turbo run` (cached, parallel; a `transit` task carries a change in a package to the packages that depend on it); Biome, the hook test and `db:*` stay root scripts. A test input outside its package must be listed in the task's `inputs`, or the cache goes stale.
 - Packages (D43, ADR-0013); dependencies point inward:
-  - `apps/server`: Hono HTTP + grammY bot + timers, one process; the composition root. Later `apps/miniapp` (React + Vite, phase 3) and `apps/landing` (last).
+  - `apps/server`: Hono HTTP + grammY bot + timers, one process; the composition root. Later `apps/miniapp` (React + Vite, phase 3).
+  - `apps/landing` (`@ai-chat/landing`): the «Эхо» landing, Astro 7, static; built from `design/` (tokens, kit, reference page). Independent of the other packages.
   - `packages/domain` (`@ai-chat/domain`): types, rules and use cases, pure; one folder per context (`ingest/`, `labeling/`; answering next). Fake Telegram updates: `@ai-chat/domain/testing`.
   - `packages/db` (`@ai-chat/db`): the only code that touches the database (schema, `createDb` with `forGroup`/`system`, migrator, `migrations/`); implements the domain's store interfaces. Test databases: `@ai-chat/db/testing`.
   - `packages/llm` (`@ai-chat/llm`): the only code that imports the AI SDK and OpenRouter; implements the domain's model interfaces with the privacy routing flags on every request.
@@ -37,7 +39,7 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disabl
   - `tools/label-lab` (`@ai-chat/label-lab`): development only, never deployed: export import and the model comparison (D54); its scratch database is `ai_chat_lab`.
 - `createApp()` builds routes without side effects so tests use `app.request()`; `index.ts` does the wiring and `serve()`. The default export in `app.ts` exists only for Hono CLI.
 - Plain Postgres, no Supabase (D37, ADR-0008); Drizzle ORM and drizzle-kit migrations (D38, ADR-0009).
-- Code rules per area live in folder `AGENTS.md` files, each with a `CLAUDE.md` that imports it: `apps/server` (Hono 5), `apps/miniapp` (React), `packages/domain` (pure domain), `packages/db` (migrations and SQL), `packages/llm` (model calls).
+- Code rules per area live in folder `AGENTS.md` files, each with a `CLAUDE.md` that imports it: `apps/server` (Hono 5), `apps/landing` (Astro), `apps/miniapp` (React), `packages/domain` (pure domain), `packages/db` (migrations and SQL), `packages/llm` (model calls).
 
 ## Standards, hooks and subagents
 
