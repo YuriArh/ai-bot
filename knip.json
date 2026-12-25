@@ -1,7 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
-    "apps/server": { "entry": ["src/app.ts"] }
+    "apps/server": {
+      "entry": ["src/app.ts"]
+    }
   },
-  "ignoreDependencies": ["@hono/cli"]
+  "ignoreDependencies": ["@hono/cli"],
+  "ignore": ["design/**"]
 }

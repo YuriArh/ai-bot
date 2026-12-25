@@ -1,0 +1,53 @@
+:root {
+  --color-field: #ffe1ee;
+  --color-soft: #fff4f8;
+  --color-surface: #ffffff;
+  --color-fur: #ff6fae;
+  --color-accent: #d0336f;
+  --color-ink: #1f1320;
+  --color-muted: #5e4a57;
+  --color-line: #f0e4ea;
+  --color-on-ink: #ffffff;
+  --color-sticker-pink: #ffe1ee;
+  --color-sticker-butter: #fff1d6;
+  --color-sticker-lilac: #eae6ff;
+  --color-sample-author: #3b7bd9;
+
+  --font-display: Unbounded, sans-serif;
+  --font-text: Onest, system-ui, sans-serif;
+  --tracking-display: -0.03em;
+  --text-hero: 64px;
+  --text-h2: 44px;
+  --text-cta: 64px;
+  --text-lead: 20px;
+  --text-sticker-title: 24px;
+  --text-step-title: 20px;
+  --text-fact-title: 18px;
+  --text-body: 16px;
+  --text-small: 15px;
+  --text-quote: 14px;
+  --text-caption: 13px;
+
+  --radius-pill: 999px;
+  --radius-bubble: 22px;
+  --radius-bubble-tail: 6px;
+  --radius-sticker: 32px;
+  --radius-panel: 40px;
+
+  --layout-wrap: min(1296px, calc(100vw - 48px));
+  --space-section: 150px;
+  --height-button: 56px;
+  --height-button-small: 44px;
+
+  --shadow-bubble: 0 14px 44px rgb(31 19 32 / 8%);
+  --hero-ground: radial-gradient(
+    900px 700px at 78% 60%,
+    var(--color-soft) 0,
+    var(--color-field) 60%
+  );
+
+  --duration-fade: 220ms;
+  --duration-sticker: 350ms;
+  --duration-platform: 600ms;
+  --ease-platform: cubic-bezier(0.3, 1.6, 0.5, 1);
+}

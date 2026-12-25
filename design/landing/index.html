@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Эхо — утверждённый лендинг (эталон для Astro)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../kit.css">
+<link rel="preload" as="image" href="img/hello.webp" fetchpriority="high">
+<style>
+html{scroll-behavior:smooth}
+.content{position:relative;z-index:2}
+
+#echo{position:fixed;left:0;top:0;width:800px;height:800px;z-index:1;pointer-events:none;
+  transform-origin:50% 82%;will-change:transform;transition:opacity var(--duration-fade);background-repeat:no-repeat;background-size:100% 100%}
+.seat{pointer-events:none}
+
+.hero{min-height:900px;background:var(--hero-ground);position:relative;overflow:hidden}
+.nav{height:112px;display:flex;align-items:center;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:8px;font-family:var(--font-display);font-weight:700;font-size:22px}
+.logo img{width:40px;height:40px;margin:-4px -4px -4px -6px}
+.nav-links{display:flex;align-items:center;gap:36px;font-size:var(--text-body);font-weight:500;color:var(--color-muted)}
+.nav-links a:not(.btn){color:inherit;text-decoration:none}
+.hero-copy{padding-top:96px;width:600px;display:flex;flex-direction:column;gap:26px}
+.hero-copy h1{font-size:var(--text-hero);line-height:1.05}
+.hero-copy p{font-size:var(--text-lead);line-height:1.5;max-width:520px}
+.hero-actions{display:flex;gap:16px;align-items:center;margin-top:6px;font-size:var(--text-small)}
+.hero .seat{position:absolute;right:-90px;top:110px;width:760px;height:760px}
+.hero .bubble{position:absolute;z-index:3}
+.hero .from-member{left:640px;top:200px;width:330px}
+.hero .from-echo{right:-10px;top:650px;width:360px}
+
+.skills{height:280vh;position:relative}
+.skills .pin{position:sticky;top:0;height:100vh;min-height:720px;display:flex;flex-direction:column;justify-content:center;gap:250px}
+.skills h2{font-size:var(--text-h2);line-height:1.1;max-width:640px;margin-top:10px}
+.stickers{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.stickers .sticker{z-index:2}
+.sticker .seat{position:absolute;left:50%;width:280px;height:280px;margin-left:-140px;top:-236px}
+.sticker:not(.on){opacity:.5;transform:translateY(8px)}
+
+.how{padding:120px 0 var(--space-section)}
+.how .wrap{display:grid;grid-template-columns:460px 1fr;gap:80px;align-items:center}
+.platform{position:relative;height:400px}
+.platform::after{content:"";position:absolute;left:50%;bottom:34px;width:300px;height:64px;margin-left:-150px;border-radius:50%;background:radial-gradient(closest-side, var(--color-field), rgb(255 225 238 / 0%));opacity:0;transform:scale(.6);transition:opacity .45s, transform var(--duration-platform) var(--ease-platform)}
+.platform.here::after{opacity:1;transform:none}
+.platform .seat{position:absolute;left:50%;bottom:-6px;width:380px;height:380px;margin-left:-190px}
+.how h2{font-size:var(--text-h2);line-height:1.1}
+.steps{margin-top:36px;display:flex;flex-direction:column}
+.step{display:grid;grid-template-columns:52px 1fr;gap:4px 0;border-top:1.5px solid var(--color-line);padding:22px 0}
+.step i{font-style:normal;font-family:var(--font-display);font-weight:700;font-size:18px;color:var(--color-accent);grid-row:span 2}
+.step b{font-size:var(--text-step-title)}
+.step span{font-size:var(--text-body);color:var(--color-muted)}
+
+.secure .panel{padding:80px 72px;display:grid;grid-template-columns:1fr 420px;gap:56px;align-items:center}
+.secure h2{font-size:var(--text-h2);line-height:1.1}
+.facts{margin-top:36px;display:grid;grid-template-columns:1fr 1fr;gap:28px 40px}
+.facts b{display:block;font-size:var(--text-fact-title);margin-bottom:6px}
+.facts span{font-size:var(--text-small);line-height:1.5;color:var(--color-muted)}
+.secure .seat{width:420px;height:420px;margin:-30px 0}
+
+.cta{padding:190px 0 140px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:26px}
+.cta h2{font-size:var(--text-cta);line-height:1.1;white-space:nowrap;margin-bottom:30px}
+.cta p{font-size:18px}
+.cta .seat{display:inline-block;width:1.05em;height:.74em;margin:0 .06em 0 .02em;vertical-align:-0.04em}
+footer{border-top:1px solid var(--color-line);padding:32px 0;font-size:14px;color:var(--color-muted)}
+.footer-row{display:flex;justify-content:space-between}
+</style>
+</head>
+<body>
+<div id="echo" aria-hidden="true"></div>
+
+<section class="hero">
+  <div class="wrap">
+    <nav class="nav content">
+      <span class="logo"><img src="img/hello.webp" alt="">эхо</span>
+      <span class="nav-links"><a href="#how">Как работает</a><a href="#secure">Что я храню</a><a class="btn sm" href="https://t.me/echohq_bot">Открыть в Telegram</a></span>
+    </nav>
+    <div class="hero-copy content">
+      <h1 class="display">Что решили в&nbsp;чате — и&nbsp;где это сказано</h1>
+      <p class="muted">Эхо запоминает рабочий чат и отвечает на вопрос цитатой: кто сказал, когда и ссылка на сообщение.</p>
+      <div class="hero-actions"><a class="btn" href="https://t.me/echohq_bot?startgroup">Добавить в группу</a><span class="muted">Права админа не нужны</span></div>
+    </div>
+    <div class="seat" data-pose="hello"></div>
+    <div class="bubble from-member"><b class="who">Ира</b><span class="mention">@echohq_bot</span> когда в итоге релиз и кто тестирует?</div>
+    <div class="bubble from-echo"><b class="who">Эхо</b><span>Релиз перенесли на <b>вторник, 14 января</b>. Решил Олег, тестирует Марина.</span><div class="quote"><span class="meta"><b>Олег</b> · 9 янв · <span class="link">открыть</span></span>Двигаем релиз на вторник, 14-е</div></div>
+  </div>
+</section>
+
+<section class="skills" id="skills">
+  <div class="pin">
+    <div class="wrap content">
+      <span class="kicker">Что умеет Эхо</span>
+      <h2 class="display">Не нужно листать переписку</h2>
+    </div>
+    <div class="wrap stickers">
+      <div class="sticker pink"><div class="seat" data-pose="search" data-pin="0"></div><b>Найду</b><span>Решение, срок или ссылку во всей переписке с момента, как меня добавили</span></div>
+      <div class="sticker butter"><div class="seat" data-pose="found" data-pin="1"></div><b>Отвечу с цитатой</b><span>Покажу, кто сказал и когда, со ссылкой на сообщение</span></div>
+      <div class="sticker lilac"><div class="seat" data-pose="remember" data-pin="2"></div><b>Запомню</b><span>Решения, задачи и кто за что отвечает, без команд и тегов</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="how" id="how">
+  <div class="wrap">
+    <div class="platform"><div class="seat" data-pose="remember"></div></div>
+    <div class="content">
+      <span class="kicker">Как работает</span>
+      <h2 class="display">Три шага, без настроек</h2>
+      <div class="steps">
+        <div class="step"><i>01</i><b>Добавьте в группу</b><span>Одна кнопка, права админа не нужны</span></div>
+        <div class="step"><i>02</i><b>Общайтесь как обычно</b><span>Я тихо запоминаю, о чём договорились</span></div>
+        <div class="step"><i>03</i><b>Спросите меня</b><span>Напишите @echohq_bot и вопрос</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="secure" id="secure">
+  <div class="wrap">
+    <div class="panel">
+      <div class="content">
+        <span class="kicker">Что я храню</span>
+        <h2 class="display">Ваш чат остаётся вашим</h2>
+        <div class="facts">
+          <div><b>Помню с момента добавления</b><span>Старую переписку не читаю и не загружаю</span></div>
+          <div><b>Модели не учатся на переписке</b><span>Провайдеры не хранят и не используют сообщения</span></div>
+          <div><b>Удалите меня — данные удалятся</b><span>Через 7 дней после удаления из группы</span></div>
+          <div><b>Права админа не нужны</b><span>Читаю и отвечаю как обычный участник</span></div>
+        </div>
+      </div>
+      <div class="seat" data-pose="secure"></div>
+    </div>
+  </div>
+</section>
+
+<section class="cta">
+  <h2 class="display content">Добавьте Эх<span class="seat" data-pose="invite" data-size="2.3" data-dx="0.03" data-dy="-0.07"></span> в&nbsp;рабочий чат</h2>
+  <p class="muted content">100 вопросов на группу в месяц</p>
+  <a class="btn content" href="https://t.me/echohq_bot?startgroup">Добавить в группу</a>
+</section>
+<footer><div class="wrap footer-row"><span>эхо · @echohq_bot</span><span>Конфиденциальность · Условия · Поддержка</span></div></footer>
+
+<script src="echo-motion.js"></script>
+</body>
+</html>
