@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../kit.css">
 <link rel="preload" as="image" href="img/hello.webp" fetchpriority="high">
+<script src="in-telegram.js"></script>
 <style>
 html{scroll-behavior:smooth}
 .content{position:relative;z-index:2}
@@ -67,6 +68,62 @@ html{scroll-behavior:smooth}
 .cta .seat{display:inline-block;width:1.05em;height:.74em;margin:0 .06em 0 .02em;vertical-align:-0.04em}
 footer{border-top:1px solid var(--color-line);padding:32px 0;font-size:14px;color:var(--color-muted)}
 .footer-row{display:flex;justify-content:space-between}
+.main-button{display:none}
+.in-telegram .nav .btn{display:none}
+
+@media (max-width: 760px){
+  :root{--layout-wrap:calc(100vw - 40px)}
+  .nav{height:64px}
+  .nav-links a:not(.btn){display:none}
+  .hero{min-height:0;padding-bottom:40px}
+  .hero .seat{left:50%;right:auto;top:52px;width:300px;height:300px;margin-left:-150px}
+  .hero-copy{width:auto;padding-top:300px;gap:16px}
+  .hero-copy h1{font-size:34px;line-height:1.08}
+  .hero-copy p{font-size:16px}
+  .hero-actions{display:none}
+  .hero .from-member{display:none}
+  .hero .from-echo{position:relative;right:auto;top:auto;width:auto;margin-top:22px;z-index:2}
+
+  .skills{height:240vh}
+  .skills .pin{min-height:0;gap:22px;justify-content:flex-start;padding:56px 0 110px}
+  .skills h2{font-size:28px}
+  .stickers{display:flex;flex-direction:column;gap:10px}
+  .sticker{width:66%;min-height:0;padding:16px 18px 18px;border-radius:24px;gap:4px}
+  .sticker:nth-child(2){margin-left:auto}
+  .sticker b{font-size:18px}
+  .sticker span{font-size:13.5px;line-height:1.4}
+  .sticker .seat{width:150px;height:150px;top:50%;margin:-90px 0 0;left:calc(100% - 8px)}
+  .sticker:nth-child(2) .seat{left:auto;right:calc(100% - 8px)}
+
+  .how{padding:56px 0 64px}
+  .how .wrap{grid-template-columns:1fr;gap:4px}
+  .platform{height:220px}
+  .platform::after{width:180px;height:40px;margin-left:-90px;bottom:18px}
+  .platform .seat{width:220px;height:220px;margin-left:-110px;bottom:-4px}
+  .how h2{font-size:28px}
+  .steps{margin-top:20px}
+  .step{grid-template-columns:40px 1fr;padding:16px 0}
+  .step b{font-size:17px}
+  .step span{font-size:14px}
+
+  .secure{padding-top:120px}
+  .secure .panel{position:relative;padding:40px 22px 30px;grid-template-columns:1fr;border-radius:30px}
+  .secure .seat{position:absolute;right:4px;top:-128px;width:180px;height:180px;margin:0}
+  .secure h2{font-size:28px}
+  .facts{grid-template-columns:1fr;gap:18px;margin-top:24px}
+  .facts b{font-size:16px}
+  .facts span{font-size:14px}
+
+  .cta{padding:110px 0 70px;gap:14px}
+  .cta h2{font-size:36px;white-space:normal;margin-bottom:18px}
+  .cta .btn{display:none}
+  footer{padding:24px 0 120px;font-size:13px}
+  .footer-row{flex-direction:column;gap:6px}
+
+  .main-button{display:block;position:fixed;left:0;right:0;bottom:0;z-index:5;padding:14px 16px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(rgb(255 255 255 / 0%), var(--color-surface) 32%)}
+  .main-button .btn{width:100%;justify-content:center;height:52px;border-radius:14px}
+  .main-button small{display:block;text-align:center;margin-top:6px;font-size:12px;color:var(--color-muted)}
+}
 </style>
 </head>
 <body>
@@ -141,6 +198,7 @@ footer{border-top:1px solid var(--color-line);padding:32px 0;font-size:14px;colo
   <p class="muted content">100 вопросов на группу в месяц</p>
   <a class="btn content" href="https://t.me/echohq_bot?startgroup">Добавить в группу</a>
 </section>
+<div class="main-button"><a class="btn" href="https://t.me/echohq_bot?startgroup">Добавить в группу</a><small>Права админа не нужны · 100 вопросов в месяц</small></div>
 <footer><div class="wrap footer-row"><span>эхо · @echohq_bot</span><span>Конфиденциальность · Условия · Поддержка</span></div></footer>
 
 <script src="echo-motion.js"></script>
