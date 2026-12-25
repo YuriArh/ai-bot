@@ -13,6 +13,8 @@
     "lint": "biome check .",
     "check": "pnpm typecheck && pnpm lint && pnpm deadcode && pnpm duplicates && pnpm test",
     "dev": "turbo run dev --filter=@ai-chat/server",
+    "dev:landing": "turbo run dev --filter=@ai-chat/landing",
+    "build:landing": "turbo run build --filter=@ai-chat/landing",
     "format": "biome check --write .",
     "db:start": "docker compose up -d --wait db",
     "db:stop": "docker compose stop db",

@@ -157,5 +157,8 @@
         }
       }
     }
-  ]
+  ],
+  "html": {
+    "experimentalFullSupportEnabled": true
+  }
 }

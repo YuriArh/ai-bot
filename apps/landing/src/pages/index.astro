@@ -1,0 +1,78 @@
+---
+import Base from "../layouts/Base.astro";
+
+const addToGroup = "https://t.me/echohq_bot?startgroup=landing";
+---
+
+<Base
+  title="Эхо — что решили в чате и где это сказано"
+  description="Эхо запоминает, о чём договорились в рабочем чате, и отвечает на вопросы по нему."
+>
+  <section class="hero">
+    <div class="wrap">
+      <nav class="nav">
+        <span class="logo display">эхо</span>
+        <a class="btn sm" href="https://t.me/echohq_bot">Открыть в Telegram</a>
+      </nav>
+      <div class="hero-copy">
+        <h1 class="display">Что решили в&nbsp;чате — и&nbsp;где это сказано</h1>
+        <p class="muted">
+          Эхо запоминает, о чём договорились в рабочем чате, и отвечает на вопросы по нему.
+        </p>
+        <div class="hero-actions">
+          <a class="btn" href={addToGroup}>Добавить в группу</a>
+          <span class="muted">Права админа не нужны</span>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    min-height: 100vh;
+    background: var(--hero-ground);
+  }
+  .nav {
+    height: 112px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .logo {
+    font-size: 22px;
+  }
+  .hero-copy {
+    padding-top: 96px;
+    max-width: 600px;
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+  }
+  .hero-copy h1 {
+    font-size: var(--text-hero);
+    line-height: 1.05;
+  }
+  .hero-copy p {
+    font-size: var(--text-lead);
+    line-height: 1.5;
+  }
+  .hero-actions {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    font-size: var(--text-small);
+  }
+  @media (max-width: 760px) {
+    .nav {
+      height: 64px;
+    }
+    .hero-copy {
+      padding-top: 48px;
+      gap: 16px;
+    }
+    .hero-copy h1 {
+      font-size: 34px;
+    }
+  }
+</style>
