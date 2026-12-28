@@ -24,10 +24,9 @@ import {
   poseOf,
   watchSections,
 } from "./seats";
-import { areStacked, runTour, watchPointer } from "./stickers";
+import { runTour, watchPointer } from "./stickers";
 
 const FADE_MS = 220;
-const STACKED_DWELL_MS = 150;
 const POSE_STARTS_BEFORE_JUMP_SECONDS = 0.06;
 const MAX_FRAME_SECONDS = 1 / 30;
 
@@ -45,8 +44,6 @@ const { echo, context } = findCanvas();
 const firstStill = find("#first-still");
 const state: {
   seat: HTMLElement;
-  nextSeat: HTMLElement | undefined;
-  dwellTimer: number | undefined;
   crouchPlace: Place;
   body: Body;
   pose: string;
@@ -58,8 +55,6 @@ const state: {
   stillsWanted: string[];
 } = {
   seat: firstSeat,
-  nextSeat: undefined,
-  dwellTimer: undefined,
   crouchPlace: placeOf(firstSeat),
   body: bodyAt(placeOf(firstSeat)),
   pose: poseOf(firstSeat),
@@ -170,16 +165,10 @@ function goTo(seat: HTMLElement): void {
   wake();
 }
 
-/** Stacked stickers pass quickly, so the mascot skips the ones that do not stay in the middle. */
 function followSeat(): void {
   const seat = currentSeat();
   runTour(!!seat && isOnSticker(seat), followSeat);
-  if (seat === state.nextSeat) return;
-  state.nextSeat = seat;
-  window.clearTimeout(state.dwellTimer);
-  if (!seat || seat === state.seat) return;
-  const dwell = isOnSticker(seat) && areStacked() ? STACKED_DWELL_MS : 0;
-  state.dwellTimer = window.setTimeout(goTo, dwell, seat);
+  if (seat && seat !== state.seat) goTo(seat);
 }
 
 function followScroll(): void {

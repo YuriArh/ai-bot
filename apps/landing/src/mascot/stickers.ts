@@ -11,22 +11,8 @@ const tour: { index: number; direction: 1 | -1; held: boolean; timer: number | u
   timer: undefined,
 };
 
-export function areStacked(): boolean {
-  return stickers.every(({ offsetLeft }) => offsetLeft === stickers[0]?.offsetLeft);
-}
-
-function distanceToMiddle(sticker: HTMLElement): number {
-  const { top, bottom } = sticker.getBoundingClientRect();
-  return Math.abs((top + bottom) / 2 - window.innerHeight / 2);
-}
-
-function middleIndex(): number {
-  const distances = stickers.map(distanceToMiddle);
-  return distances.indexOf(Math.min(...distances));
-}
-
 export function stickerIndex(): number {
-  return areStacked() ? middleIndex() : tour.index;
+  return tour.index;
 }
 
 function pauseTour(): void {
@@ -39,9 +25,9 @@ function stepTour(): void {
   tour.index += tour.direction;
 }
 
-/** In a row, the mascot walks the stickers back and forth while the section is on the screen. */
+/** The mascot walks the stickers back and forth while the section is on the screen. */
 export function runTour(isOnStickers: boolean, onChange: () => void): void {
-  if (!isOnStickers || tour.held || reduceMotion || areStacked()) {
+  if (!isOnStickers || tour.held || reduceMotion) {
     pauseTour();
     return;
   }
@@ -53,15 +39,21 @@ export function runTour(isOnStickers: boolean, onChange: () => void): void {
 }
 
 export function watchPointer(onChange: () => void): void {
+  const call = (index: number) => {
+    pauseTour();
+    tour.index = index;
+    onChange();
+  };
   for (const [index, sticker] of stickers.entries()) {
-    sticker.addEventListener("pointerenter", () => {
+    sticker.addEventListener("pointerenter", ({ pointerType }) => {
+      if (pointerType === "touch") return;
       tour.held = true;
-      tour.index = index;
-      onChange();
+      call(index);
     });
     sticker.addEventListener("pointerleave", () => {
       tour.held = false;
       onChange();
     });
+    sticker.addEventListener("click", () => call(index));
   }
 }
