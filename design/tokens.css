@@ -57,6 +57,7 @@
   --duration-fade: 220ms;
   --duration-sticker: 350ms;
   --duration-platform: 600ms;
+  --duration-platform-fade: 450ms;
   --ease-platform: cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 

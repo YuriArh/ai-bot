@@ -13,6 +13,7 @@ async function fetchBlob(url: string): Promise<Blob> {
 export function download(url: string): Promise<Blob> {
   const file = files.get(url) ?? fetchBlob(url);
   files.set(url, file);
+  file.catch(() => files.delete(url));
   return file;
 }
 
@@ -35,7 +36,7 @@ export function keepDecoded(urls: string[], onReady: () => void): void {
     bitmap.close();
     bitmaps.delete(url);
   }
-  for (const url of added) void decode(url, onReady);
+  for (const url of added) decode(url, onReady).catch(() => wanted.delete(url));
 }
 
 /** Leaves the canvas as it was and returns false when an image is not decoded yet. */

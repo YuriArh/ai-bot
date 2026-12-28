@@ -52,11 +52,11 @@ const { how } = TEXTS[Astro.props.locale];
     height: 64px;
     margin-left: -150px;
     border-radius: 50%;
-    background: radial-gradient(closest-side, var(--color-field), rgb(255 225 238 / 0%));
+    background: radial-gradient(closest-side, var(--color-field), transparent);
     opacity: 0;
     transform: scale(0.6);
     transition:
-      opacity 0.45s,
+      opacity var(--duration-platform-fade),
       transform var(--duration-platform) var(--ease-platform);
   }
   .platform.here::after {

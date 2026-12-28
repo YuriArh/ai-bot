@@ -68,5 +68,5 @@ export const en: Texts = {
     rest: "to your\u00a0work\u00a0chat",
     limit: "100 questions per group per month",
   },
-  mainButtonHint: "No admin rights needed · 100 questions a month",
+  mainButtonHint: "No admin rights needed · 100 questions per group a month",
 };

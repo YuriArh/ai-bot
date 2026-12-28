@@ -124,6 +124,7 @@ function wake(): void {
 }
 
 function fadeToSeat(): void {
+  keepImages([]);
   state.fading = true;
   echo.style.opacity = "0";
   window.setTimeout(() => {
@@ -137,10 +138,12 @@ function fadeToSeat(): void {
 function changePose(pose: string): void {
   if (!playsSprites) {
     state.pose = pose;
+    keepImages([]);
     return;
   }
   state.queue = stepsBetween(state.step ? poseAfter(state.step) : state.pose, pose);
-  keepImages([...spriteUrlsFor(state.queue), ...(state.step ? spriteUrlsFor([state.step]) : [])]);
+  const steps = state.step ? [state.step, ...state.queue] : state.queue;
+  keepImages(steps.length > 0 ? spriteUrlsFor(steps) : spriteUrlsAround(pose));
 }
 
 /** A jump from a section scrolled far away starts at the edge of the screen. */
