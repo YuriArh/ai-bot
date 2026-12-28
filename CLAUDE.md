@@ -16,6 +16,7 @@ The owner writes in Russian: reply in Russian, and write docs in Russian.
 pnpm check                 # typecheck + Biome + knip + jscpd + tests: run before every commit (it must exit 0; needs pnpm db:start)
 pnpm dev                   # server in watch mode, dev bot by long polling (D41); reads .env.local
 pnpm dev:landing / build:landing                 # Astro landing (apps/landing): dev server / static build to dist/
+pnpm lighthouse:landing                          # build + Lighthouse on / and /ru/, mobile then desktop (about 2 min)
 pnpm db:start / db:stop    # local Postgres 17 + pgvector container (compose.yaml)
 pnpm db:generate / db:migrate                    # drizzle-kit migration from the schema / apply (forward only)
 pnpm export:import <export folder>               # Telegram Desktop JSON export of one chat -> local dev DB (sleeping group)

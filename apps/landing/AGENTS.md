@@ -22,5 +22,6 @@ Astro 7, static build. The design is approved: `design/README.md`; the reference
 ## Done when
 
 - `pnpm check` and `pnpm build:landing` pass; neither sees the layout.
+- `pnpm lighthouse:landing` passes (thresholds in `lighthouserc.json`). Run it at the end of a stage with nothing heavy running beside it: load distorts the performance score.
 - Both languages are compared in a browser with the reference at 1440 and 390 px, including `prefers-reduced-motion`. The reference is in Russian only: in English check that nothing overflows.
 - The mascot weight stays within the budget in `design/README.md`.
