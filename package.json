@@ -15,6 +15,7 @@
     "dev": "turbo run dev --filter=@ai-chat/server",
     "dev:landing": "turbo run dev --filter=@ai-chat/landing",
     "build:landing": "turbo run build --filter=@ai-chat/landing",
+    "lighthouse:landing": "pnpm build:landing && pnpm --filter @ai-chat/landing run lighthouse",
     "format": "biome check --write .",
     "db:start": "docker compose up -d --wait db",
     "db:stop": "docker compose stop db",

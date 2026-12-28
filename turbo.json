@@ -7,6 +7,10 @@
     "typecheck": {
       "dependsOn": ["transit"]
     },
+    "@ai-chat/landing#typecheck": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/design/mascot/manifest.json"]
+    },
     "test": {
       "dependsOn": ["transit"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/compose.yaml", "$TURBO_ROOT$/biome.json"]
@@ -16,7 +20,10 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/design/tokens.css",
-        "$TURBO_ROOT$/design/kit.css"
+        "$TURBO_ROOT$/design/kit.css",
+        "$TURBO_ROOT$/design/mascot/manifest.json",
+        "$TURBO_ROOT$/design/landing/img/**",
+        "$TURBO_ROOT$/design/landing/sprites/**"
       ],
       "outputs": ["dist/**"]
     },

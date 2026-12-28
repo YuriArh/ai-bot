@@ -1,0 +1,86 @@
+---
+import { type Locale, TEXTS } from "../i18n/texts";
+import { ADD_TO_GROUP } from "../links";
+
+interface Props {
+  locale: Locale;
+}
+
+const { cta, addToGroup } = TEXTS[Astro.props.locale];
+---
+
+<section class="cta">
+  <h2 class="display content">
+    {cta.verb}{" "}<span class="name"
+      >{cta.nameStem}<span class="letter">{cta.nameLastLetter}</span><span
+        class="seat"
+        data-pose="invite"
+        data-size="2.3"
+        data-dx="0.03"
+        data-dy="-0.07"></span></span
+    >{" "}{cta.rest}
+  </h2>
+  <p class="muted content">{cta.limit}</p>
+  <a class="btn content" href={ADD_TO_GROUP}>{addToGroup}</a>
+</section>
+
+<style>
+  .cta {
+    padding: 190px 0 140px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 26px;
+  }
+  .content {
+    z-index: 5;
+  }
+  h2 {
+    font-size: var(--text-cta);
+    line-height: 1.1;
+    white-space: nowrap;
+    margin-bottom: 30px;
+  }
+  p {
+    font-size: var(--text-cta-note);
+  }
+  .name {
+    position: relative;
+    white-space: nowrap;
+  }
+  .letter {
+    position: absolute;
+    opacity: 0;
+  }
+  .seat {
+    display: inline-block;
+    width: 1.05em;
+    height: 0.74em;
+    margin: 0 0.06em 0 0.02em;
+    vertical-align: -0.04em;
+  }
+  @media (max-width: 760px) {
+    .cta {
+      padding: 110px 0 70px;
+      gap: 14px;
+    }
+    h2 {
+      white-space: normal;
+      line-height: 1.4;
+      margin-bottom: 18px;
+    }
+    .btn {
+      display: none;
+    }
+  }
+  @media (scripting: none) {
+    .letter {
+      position: static;
+      opacity: 1;
+    }
+    .seat {
+      display: none;
+    }
+  }
+</style>

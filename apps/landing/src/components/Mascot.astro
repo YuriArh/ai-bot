@@ -1,0 +1,27 @@
+<div class="stage" aria-hidden="true">
+  <canvas id="echo" width="800" height="800"></canvas>
+</div>
+
+<style>
+  .stage {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    overflow: clip;
+    pointer-events: none;
+  }
+  #echo {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 800px;
+    transform-origin: 50% 82%;
+    will-change: transform;
+    transition: opacity var(--duration-fade);
+  }
+</style>
+
+<script>
+  import "../mascot/echo";
+</script>

@@ -1,2 +1,4 @@
 dist/
 .astro/
+.lighthouseci/
+lighthouse-report/
