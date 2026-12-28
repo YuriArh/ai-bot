@@ -61,13 +61,17 @@ export function currentSeat(): HTMLElement | undefined {
 
 export const isOnSticker = (seat: HTMLElement): boolean => skills.contains(seat);
 
+const stage = find(".stage");
+
 export function clearHere(): void {
+  stage.classList.remove("behind");
   for (const element of document.querySelectorAll(".here")) element.classList.remove("here");
 }
 
 export function markHere(seat: HTMLElement): void {
   clearHere();
   seat.parentElement?.classList.add("here");
+  stage.classList.toggle("behind", seat.hasAttribute("data-behind"));
 }
 
 export function watchSections(onChange: () => void): void {
