@@ -43,7 +43,7 @@ const other =
         <span class="muted">{noAdminRights}</span>
       </div>
     </div>
-    <div class="seat" data-pose="hello" data-behind>
+    <div class="seat" data-pose="hello">
       <Image
         id="first-still"
         src={hello}
@@ -76,6 +76,9 @@ const other =
     background: var(--hero-ground);
     position: relative;
     overflow: hidden;
+  }
+  .content {
+    z-index: 5;
   }
   .nav {
     height: 112px;
@@ -148,7 +151,7 @@ const other =
   }
   .bubble {
     position: absolute;
-    z-index: 3;
+    z-index: 5;
   }
   .from-member {
     left: min(640px, 52vw);
@@ -200,7 +203,6 @@ const other =
       top: auto;
       width: auto;
       margin-top: 22px;
-      z-index: 2;
     }
   }
   @media (max-width: 360px) {
