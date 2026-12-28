@@ -3,7 +3,7 @@
   --color-soft: #fff4f8;
   --color-surface: #ffffff;
   --color-fur: #ff6fae;
-  --color-accent: #d0336f;
+  --color-accent: #cc316c;
   --color-ink: #1f1320;
   --color-muted: #5e4a57;
   --color-line: #f0e4ea;
@@ -11,16 +11,15 @@
   --color-sticker-pink: #ffe1ee;
   --color-sticker-butter: #fff1d6;
   --color-sticker-lilac: #eae6ff;
-  --color-sample-author: #3b7bd9;
+  --color-sample-author: #3473d1;
 
   --font-display: Unbounded, sans-serif;
   --font-text: Onest, system-ui, sans-serif;
   --tracking-display: -0.03em;
-  --text-hero: 64px;
-  --text-hero-phone: 34px;
+  --text-hero: clamp(40px, 5.2vw, 64px);
   --text-logo: 22px;
-  --text-h2: 44px;
-  --text-cta: 64px;
+  --text-h2: clamp(32px, 3.6vw, 44px);
+  --text-cta: clamp(38px, 5vw, 64px);
   --text-lead: 20px;
   --text-sticker-title: 24px;
   --text-step-title: 20px;
@@ -29,6 +28,13 @@
   --text-small: 15px;
   --text-quote: 14px;
   --text-caption: 13px;
+  --text-sticker: 16px;
+  --text-step: 16px;
+  --text-step-number: 18px;
+  --text-fact: 15px;
+  --text-cta-note: 18px;
+  --text-footer: 14px;
+  --text-hint: 12px;
 
   --radius-pill: 999px;
   --radius-bubble: 22px;
@@ -52,4 +58,25 @@
   --duration-sticker: 350ms;
   --duration-platform: 600ms;
   --ease-platform: cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@media (max-width: 760px) {
+  :root {
+    --text-hero: 34px;
+    --text-h2: 28px;
+    --text-cta: min(36px, 10vw);
+    --text-lead: 16px;
+    --text-sticker-title: 18px;
+    --text-sticker: 13.5px;
+    --text-step-title: 17px;
+    --text-step: 14px;
+    --text-fact-title: 16px;
+    --text-fact: 14px;
+    --text-footer: 13px;
+
+    --radius-sticker: 24px;
+    --radius-panel: 30px;
+
+    --layout-wrap: calc(100vw - 40px);
+  }
 }

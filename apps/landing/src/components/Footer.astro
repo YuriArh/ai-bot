@@ -1,0 +1,57 @@
+---
+import { type Locale, TEXTS } from "../i18n/texts";
+import { ADD_TO_GROUP, BOT_HANDLE } from "../links";
+
+interface Props {
+  locale: Locale;
+}
+
+const { logo, addToGroup, mainButtonHint } = TEXTS[Astro.props.locale];
+---
+
+<footer>
+  <div class="wrap">{logo}{" · "}{BOT_HANDLE}</div>
+  <div class="main-button">
+    <a class="btn" href={ADD_TO_GROUP}>{addToGroup}</a>
+    <small>{mainButtonHint}</small>
+  </div>
+</footer>
+
+<style>
+  footer {
+    border-top: 1px solid var(--color-line);
+    padding: 32px 0;
+    font-size: var(--text-footer);
+    color: var(--color-muted);
+  }
+  .main-button {
+    display: none;
+  }
+  @media (max-width: 760px) {
+    footer {
+      padding: 24px 0 120px;
+    }
+    .main-button {
+      display: block;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 5;
+      padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+      background: linear-gradient(rgb(255 255 255 / 0%), var(--color-surface) 32%);
+    }
+    .btn {
+      width: 100%;
+      justify-content: center;
+      height: 52px;
+      border-radius: 14px;
+    }
+    small {
+      display: block;
+      text-align: center;
+      margin-top: 6px;
+      font-size: var(--text-hint);
+    }
+  }
+</style>

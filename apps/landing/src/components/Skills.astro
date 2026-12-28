@@ -1,0 +1,150 @@
+---
+import { type Locale, TEXTS } from "../i18n/texts";
+
+interface Props {
+  locale: Locale;
+}
+
+const { skills } = TEXTS[Astro.props.locale];
+const stickers = [
+  { color: "pink", pose: "search", ...skills.find },
+  { color: "butter", pose: "found", ...skills.quote },
+  { color: "lilac", pose: "remember", ...skills.remember },
+];
+---
+
+<section class="skills" id="skills">
+  <div class="pin">
+    <div class="wrap content">
+      <span class="kicker">{skills.kicker}</span>
+      <h2 class="display">{skills.title}</h2>
+    </div>
+    <div class="wrap stickers">
+      {
+        stickers.map(({ color, pose, title, text }) => (
+          <div class:list={["sticker", color]}>
+            <div class="seat" data-pose={pose} />
+            <b>{title}</b>
+            <span>{text}</span>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .skills {
+    height: 280vh;
+    position: relative;
+    overflow-x: clip;
+  }
+  .pin {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    min-height: 720px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 250px;
+  }
+  h2 {
+    font-size: var(--text-h2);
+    line-height: 1.1;
+    max-width: 640px;
+    margin-top: 10px;
+  }
+  .stickers {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+  }
+  .sticker {
+    z-index: 2;
+  }
+  .seat {
+    position: absolute;
+    left: 50%;
+    width: 280px;
+    height: 280px;
+    margin-left: -140px;
+    top: -236px;
+  }
+  .sticker::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--color-surface);
+    opacity: 0;
+    transition: opacity var(--duration-sticker);
+  }
+  .sticker b,
+  .sticker span {
+    position: relative;
+  }
+  .sticker:not(.on) {
+    transform: translateY(8px);
+  }
+  .sticker:not(.on)::before {
+    opacity: 0.6;
+  }
+  .sticker:not(.on) b {
+    color: var(--color-muted);
+  }
+  @media (max-width: 760px) {
+    .skills {
+      height: 240vh;
+    }
+    .pin {
+      min-height: 0;
+      gap: 22px;
+      justify-content: flex-start;
+      padding: 56px 0 110px;
+    }
+    .stickers {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sticker {
+      width: 66%;
+      min-height: 0;
+      padding: 16px 18px 18px;
+      gap: 4px;
+    }
+    .sticker:nth-child(2) {
+      margin-left: auto;
+    }
+    .sticker span {
+      line-height: 1.4;
+    }
+    .seat {
+      width: 150px;
+      height: 150px;
+      top: 50%;
+      margin: -90px 0 0;
+      left: calc(100% - 8px);
+    }
+    .sticker:nth-child(2) .seat {
+      left: auto;
+      right: calc(100% - 8px);
+    }
+  }
+  @media (scripting: none) {
+    .skills,
+    .pin {
+      height: auto;
+    }
+    .sticker:not(.on) {
+      transform: none;
+    }
+    .sticker:not(.on)::before {
+      opacity: 0;
+    }
+    .sticker:not(.on) b {
+      color: inherit;
+    }
+  }
+</style>

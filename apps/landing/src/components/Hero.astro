@@ -1,0 +1,195 @@
+---
+import { Image } from "astro:assets";
+import hello from "../../../../design/landing/img/hello.webp";
+import { type Locale, PATHS, TEXTS } from "../i18n/texts";
+import { ADD_TO_GROUP, BOT_HANDLE, OPEN_BOT } from "../links";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const { logo, nav, addToGroup, noAdminRights, hero, sample } = TEXTS[locale];
+const other =
+  locale === "en"
+    ? { locale: "ru" as const, code: "RU", label: "RU, русская версия" }
+    : { locale: "en" as const, code: "EN", label: "EN, English version" };
+---
+
+<section class="hero">
+  <div class="wrap">
+    <nav class="nav content">
+      <span class="logo display">
+        <Image src={hello} alt="" width={40} height={40} densities={[1, 2]} loading="eager" />{logo}
+      </span>
+      <span class="nav-links">
+        <a class="anchor" href="#how">{nav.how}</a>
+        <a class="anchor" href="#storage">{nav.storage}</a>
+        <a
+          class="language"
+          href={PATHS[other.locale]}
+          hreflang={other.locale}
+          lang={other.locale}
+          aria-label={other.label}>{other.code}</a
+        >
+        <a class="btn sm" href={OPEN_BOT}>{nav.openBot}</a>
+      </span>
+    </nav>
+    <div class="hero-copy content">
+      <h1 class="display">{hero.title}</h1>
+      <p class="muted">{hero.lead}</p>
+      <div class="hero-actions">
+        <a class="btn" href={ADD_TO_GROUP}>{addToGroup}</a>
+        <span class="muted">{noAdminRights}</span>
+      </div>
+    </div>
+    <div class="seat" data-pose="hello"></div>
+    <div class="bubble from-member">
+      <b class="who">{sample.member}</b>
+      <span class="mention">{BOT_HANDLE}</span>{" "}{sample.question}
+    </div>
+    <div class="bubble from-echo">
+      <b class="who">{sample.echo}</b>
+      <span>{sample.answerStart}{" "}<b>{sample.answerDate}</b>. {sample.answerEnd}</span>
+      <div class="quote">
+        <span class="meta"><b>{sample.quoteAuthor}</b>{" · "}{sample.quoteDate}</span>
+        {sample.quote}
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .hero {
+    min-height: min(900px, 82vw);
+    background: var(--hero-ground);
+    position: relative;
+    overflow: hidden;
+  }
+  .nav {
+    height: 112px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--text-logo);
+  }
+  .logo img {
+    width: 40px;
+    height: 40px;
+    margin: -4px -4px -4px -6px;
+  }
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 36px;
+    font-size: var(--text-body);
+    font-weight: 500;
+    color: var(--color-muted);
+  }
+  .anchor,
+  .language {
+    color: inherit;
+    text-decoration: none;
+  }
+  .language {
+    padding: 12px;
+    margin: -12px;
+  }
+  .hero-copy {
+    padding-top: 96px;
+    width: min(600px, 49vw);
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+  }
+  .hero-copy h1 {
+    font-size: var(--text-hero);
+    line-height: 1.05;
+  }
+  .hero-copy p {
+    font-size: var(--text-lead);
+    line-height: 1.5;
+    max-width: 520px;
+  }
+  .hero-actions {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    margin-top: 6px;
+    font-size: var(--text-small);
+  }
+  .seat {
+    position: absolute;
+    right: -90px;
+    top: 110px;
+    width: min(760px, 61.8vw);
+    height: min(760px, 61.8vw);
+  }
+  .bubble {
+    position: absolute;
+    z-index: 3;
+  }
+  .from-member {
+    left: min(640px, 52vw);
+    top: min(200px, 16.3vw);
+    width: 330px;
+  }
+  .from-echo {
+    right: -10px;
+    top: min(650px, 52.8vw);
+    width: min(360px, 40vw);
+  }
+  @media (max-width: 760px) {
+    .nav {
+      height: 64px;
+    }
+    .nav-links {
+      gap: 20px;
+    }
+    .anchor {
+      display: none;
+    }
+    .hero {
+      min-height: 0;
+      padding-bottom: 40px;
+    }
+    .seat {
+      left: 50%;
+      right: auto;
+      top: 52px;
+      width: 300px;
+      height: 300px;
+      margin-left: -150px;
+    }
+    .hero-copy {
+      width: auto;
+      padding-top: 300px;
+      gap: 16px;
+    }
+    .hero-copy h1 {
+      line-height: 1.08;
+    }
+    .hero-actions,
+    .from-member {
+      display: none;
+    }
+    .from-echo {
+      position: relative;
+      right: auto;
+      top: auto;
+      width: auto;
+      margin-top: 22px;
+      z-index: 2;
+    }
+  }
+  @media (max-width: 360px) {
+    .nav .btn {
+      display: none;
+    }
+  }
+</style>

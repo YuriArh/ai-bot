@@ -11,24 +11,55 @@ import "@fontsource/unbounded/cyrillic-700.css";
 import "@fontsource/unbounded/latin-700.css";
 import "../../../../design/tokens.css";
 import "../../../../design/kit.css";
+import helloUrl from "../../../../design/landing/img/hello.webp?url";
+import { type Locale, PATHS } from "../i18n/texts";
 
 interface Props {
+  locale: Locale;
   title: string;
   description: string;
 }
 
-const { title, description } = Astro.props;
+const { locale, title, description } = Astro.props;
+const { site } = Astro;
 ---
 
 <!doctype html>
-<html lang="ru">
+<html lang={locale}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <title>{title}</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="preload" as="image" href={helloUrl} fetchpriority="high" />
+    {
+      site && (
+        <>
+          <link rel="canonical" href={new URL(PATHS[locale], site).href} />
+          <link rel="alternate" hreflang="en" href={new URL(PATHS.en, site).href} />
+          <link rel="alternate" hreflang="ru" href={new URL(PATHS.ru, site).href} />
+          <link rel="alternate" hreflang="x-default" href={new URL(PATHS.en, site).href} />
+        </>
+      )
+    }
   </head>
   <body>
     <slot />
   </body>
 </html>
+
+<style is:global>
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+  .content {
+    position: relative;
+    z-index: 2;
+  }
+  .seat {
+    pointer-events: none;
+  }
+</style>

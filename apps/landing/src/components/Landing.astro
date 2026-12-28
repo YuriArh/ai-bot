@@ -1,0 +1,30 @@
+---
+import { type Locale, TEXTS } from "../i18n/texts";
+import Base from "../layouts/Base.astro";
+import CallToAction from "./CallToAction.astro";
+import Footer from "./Footer.astro";
+import Hero from "./Hero.astro";
+import HowItWorks from "./HowItWorks.astro";
+import Mascot from "./Mascot.astro";
+import Skills from "./Skills.astro";
+import Storage from "./Storage.astro";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const { title, description } = TEXTS[locale];
+---
+
+<Base locale={locale} title={title} description={description}>
+  <Mascot />
+  <main>
+    <Hero locale={locale} />
+    <Skills locale={locale} />
+    <HowItWorks locale={locale} />
+    <Storage locale={locale} />
+    <CallToAction locale={locale} />
+  </main>
+  <Footer locale={locale} />
+</Base>
