@@ -4,10 +4,10 @@ const CROUCH_SECONDS = 0.12;
 const CROUCH_SQUASH = -0.13;
 const ORIGIN_Y = 0.82;
 
-/** Must match the size of the mascot element in Mascot.astro. */
+/** Must match the size of the canvas in Mascot.astro. */
 const BASE_SIZE = 800;
 
-/** Centre and size in page coordinates. */
+/** Centre and size. */
 export interface Place {
   x: number;
   y: number;
@@ -90,7 +90,7 @@ export function isCalm(body: Body, target: Place): boolean {
   return !moving && !squashing && distanceTo(body, target) < 0.5;
 }
 
-export function transformOf(body: Body, scrollTop: number): string {
+export function transformOf(body: Body): string {
   const stretch = body.flying ? Math.min(0.12, speedOf(body) / 7000) : 0;
   const scale = body.size / BASE_SIZE;
   const scaleX = scale * (1 - body.squash * 0.7 - stretch * 0.6);
@@ -98,6 +98,6 @@ export function transformOf(body: Body, scrollTop: number): string {
   const lean = Math.max(-14, Math.min(14, body.vx / 55));
   const originY = BASE_SIZE * ORIGIN_Y;
   const left = body.x - BASE_SIZE / 2;
-  const top = body.y - scrollTop - originY + scaleY * (originY - BASE_SIZE / 2);
+  const top = body.y - originY + scaleY * (originY - BASE_SIZE / 2);
   return `translate3d(${left}px, ${top}px, 0) rotate(${lean}deg) scale(${scaleX}, ${scaleY})`;
 }

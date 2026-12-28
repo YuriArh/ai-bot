@@ -43,7 +43,18 @@ const other =
         <span class="muted">{noAdminRights}</span>
       </div>
     </div>
-    <div class="seat" data-pose="hello"></div>
+    <div class="seat" data-pose="hello">
+      <Image
+        id="first-still"
+        src={hello}
+        alt=""
+        format="avif"
+        widths={[320, 600, 800]}
+        sizes="(max-width: 760px) 300px, min(760px, 61.8vw)"
+        loading="eager"
+        fetchpriority="high"
+      />
+    </div>
     <div class="bubble from-member">
       <b class="who">{sample.member}</b>
       <span class="mention">{BOT_HANDLE}</span>{" "}{sample.question}
@@ -129,6 +140,11 @@ const other =
     top: 110px;
     width: min(760px, 61.8vw);
     height: min(760px, 61.8vw);
+  }
+  .seat img {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
   .bubble {
     position: absolute;

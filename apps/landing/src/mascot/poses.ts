@@ -22,10 +22,14 @@ export interface Step {
   seconds: number;
 }
 
-export interface Frame {
+/** One cell of an image grid; the weights of the layers of a frame add up to 1. */
+export interface Layer {
   url: string;
-  position: string;
-  size: string;
+  col: number;
+  row: number;
+  cols: number;
+  rows: number;
+  weight: number;
 }
 
 export const stillUrls = Object.values(stills);
@@ -37,26 +41,36 @@ function assetUrl(assets: Record<string, string>, fileName: string): string {
   return url;
 }
 
-export function stillFrame(pose: string): Frame {
-  return { url: assetUrl(stills, `${pose}.webp`), position: "0 0", size: "100% 100%" };
+const spriteUrl = ({ from, to }: Transition): string => assetUrl(sprites, `${from}-${to}-512.avif`);
+
+export function stillLayer(pose: string, weight = 1): Layer {
+  return { url: assetUrl(stills, `${pose}.webp`), col: 0, row: 0, cols: 1, rows: 1, weight };
 }
 
-export function spriteFrame({ transition, reversed }: Step, progress: number): Frame {
+function frameLayer(transition: Transition, frame: number, weight: number): Layer {
   const { from, to, frames, cols, rows } = transition;
-  const played = Math.round(progress * (frames - 1));
-  const frame = reversed ? frames - 1 - played : played;
-  const col = frame % cols;
+  if (frame <= 0) return stillLayer(from, weight);
+  if (frame >= frames - 1) return stillLayer(to, weight);
   const row = Math.floor(frame / cols);
-  return {
-    url: assetUrl(sprites, `${from}-${to}-512.avif`),
-    position: `${(col * 100) / (cols - 1)}% ${(row * 100) / (rows - 1)}%`,
-    size: `${cols * 100}% ${rows * 100}%`,
-  };
+  return { url: spriteUrl(transition), col: frame % cols, row, cols, rows, weight };
 }
 
-export function poseAfter({ transition, reversed }: Step): string {
-  return reversed ? transition.from : transition.to;
+export function stepLayers({ transition, reversed }: Step, progress: number): Layer[] {
+  const position = (reversed ? 1 - progress : progress) * (transition.frames - 1);
+  const frame = Math.floor(position);
+  const blend = position - frame;
+  return [frameLayer(transition, frame, 1 - blend), frameLayer(transition, frame + 1, blend)];
 }
+
+export function stillStepLayers(step: Step, progress: number): Layer[] {
+  return [stillLayer(poseBefore(step), 1 - progress), stillLayer(poseAfter(step), progress)];
+}
+
+const poseBefore = ({ transition, reversed }: Step): string =>
+  reversed ? transition.to : transition.from;
+
+export const poseAfter = ({ transition, reversed }: Step): string =>
+  reversed ? transition.from : transition.to;
 
 export function stepsBetween(from: string, to: string): Step[] {
   const start = manifest.poses.indexOf(from);
@@ -66,4 +80,14 @@ export function stepsBetween(from: string, to: string): Step[] {
   const seconds = Math.max(MIN_STEP_SECONDS, POSE_SECONDS / Math.max(1, passed.length));
   const ordered = reversed ? passed.toReversed() : passed;
   return ordered.map((transition) => ({ transition, reversed, seconds }));
+}
+
+export function spriteUrlsFor(steps: Step[]): string[] {
+  return steps.map(({ transition }) => spriteUrl(transition));
+}
+
+export function spriteUrlsAround(pose: string): string[] {
+  return manifest.transitions
+    .filter(({ from, to }) => from === pose || to === pose)
+    .map((transition) => spriteUrl(transition));
 }

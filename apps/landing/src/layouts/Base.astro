@@ -11,7 +11,6 @@ import "@fontsource/unbounded/cyrillic-700.css";
 import "@fontsource/unbounded/latin-700.css";
 import "../../../../design/tokens.css";
 import "../../../../design/kit.css";
-import helloUrl from "../../../../design/landing/img/hello.webp?url";
 import { type Locale, PATHS } from "../i18n/texts";
 
 interface Props {
@@ -32,7 +31,6 @@ const { site } = Astro;
     <meta name="description" content={description} />
     <title>{title}</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="preload" as="image" href={helloUrl} fetchpriority="high" />
     {
       site && (
         <>
@@ -54,6 +52,9 @@ const { site } = Astro;
     html {
       scroll-behavior: smooth;
     }
+  }
+  body {
+    position: relative;
   }
   .content {
     position: relative;

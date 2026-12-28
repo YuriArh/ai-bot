@@ -12,7 +12,6 @@ export function find(selector: string): HTMLElement {
 const skills = find("#skills");
 const seats = [...document.querySelectorAll<HTMLElement>(".seat")];
 const sections = [...document.querySelectorAll<HTMLElement>("section:has(.seat)")];
-const onScreen = new Set<Element>();
 
 export const firstSeat = find(".seat");
 
@@ -22,16 +21,18 @@ export function poseOf(seat: HTMLElement): string {
   return pose;
 }
 
-export function placeOf(seat: HTMLElement): Place {
+/** While the skills section is pinned, its seats stand still on the screen, not on the page. */
+export function isPinned(seat: HTMLElement): boolean {
+  const { top, bottom } = skills.getBoundingClientRect();
+  return skills.contains(seat) && top <= 0 && bottom >= window.innerHeight;
+}
+
+export function placeOnScreen(seat: HTMLElement): Place {
   const rect = seat.getBoundingClientRect();
   const size = Math.max(rect.width, rect.height) * Number(seat.getAttribute("data-size") ?? 1);
   return {
     x: rect.left + rect.width / 2 + size * Number(seat.getAttribute("data-dx") ?? 0),
-    y:
-      rect.top +
-      rect.height / 2 +
-      size * Number(seat.getAttribute("data-dy") ?? 0) +
-      window.scrollY,
+    y: rect.top + rect.height / 2 + size * Number(seat.getAttribute("data-dy") ?? 0),
     size,
   };
 }
@@ -55,7 +56,7 @@ function finaleOnFullView(): HTMLElement | undefined {
 
 function largestOnScreen(): HTMLElement | undefined {
   return sections
-    .filter((section) => onScreen.has(section))
+    .filter((section) => visibleHeight(section) > 0)
     .sort((a, b) => visibleHeight(b) - visibleHeight(a))[0];
 }
 
@@ -82,15 +83,6 @@ export function markHere(seat: HTMLElement): void {
 }
 
 export function watchSections(onChange: () => void): void {
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const { target, isIntersecting } of entries) {
-        if (isIntersecting) onScreen.add(target);
-        else onScreen.delete(target);
-      }
-      onChange();
-    },
-    { threshold: THRESHOLDS },
-  );
+  const observer = new IntersectionObserver(onChange, { threshold: THRESHOLDS });
   for (const section of sections) observer.observe(section);
 }
