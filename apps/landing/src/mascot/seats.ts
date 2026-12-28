@@ -1,6 +1,6 @@
 import type { Place } from "./body";
+import { stickerIndex } from "./stickers";
 
-const STICKER_SPLITS = [0.36, 0.7];
 const THRESHOLDS = Array.from({ length: 21 }, (_, i) => i / 20);
 
 export function find(selector: string): HTMLElement {
@@ -21,18 +21,16 @@ export function poseOf(seat: HTMLElement): string {
   return pose;
 }
 
-/** While the skills section is pinned, its seats stand still on the screen, not on the page. */
-export function isPinned(seat: HTMLElement): boolean {
-  const { top, bottom } = skills.getBoundingClientRect();
-  return skills.contains(seat) && top <= 0 && bottom >= window.innerHeight;
-}
-
-export function placeOnScreen(seat: HTMLElement): Place {
+export function placeOf(seat: HTMLElement): Place {
   const rect = seat.getBoundingClientRect();
   const size = Math.max(rect.width, rect.height) * Number(seat.getAttribute("data-size") ?? 1);
   return {
     x: rect.left + rect.width / 2 + size * Number(seat.getAttribute("data-dx") ?? 0),
-    y: rect.top + rect.height / 2 + size * Number(seat.getAttribute("data-dy") ?? 0),
+    y:
+      window.scrollY +
+      rect.top +
+      rect.height / 2 +
+      size * Number(seat.getAttribute("data-dy") ?? 0),
     size,
   };
 }
@@ -40,12 +38,6 @@ export function placeOnScreen(seat: HTMLElement): Place {
 function visibleHeight(element: Element): number {
   const { top, bottom } = element.getBoundingClientRect();
   return Math.max(0, Math.min(bottom, window.innerHeight) - Math.max(top, 0));
-}
-
-function stickerIndex(): number {
-  const run = skills.offsetHeight - window.innerHeight;
-  const progress = -skills.getBoundingClientRect().top / run;
-  return STICKER_SPLITS.filter((split) => progress >= split).length;
 }
 
 function finaleOnFullView(): HTMLElement | undefined {
@@ -67,11 +59,7 @@ export function currentSeat(): HTMLElement | undefined {
   return main === skills ? inside[stickerIndex()] : inside[0];
 }
 
-export function markActiveSticker(seat: HTMLElement): void {
-  for (const sticker of document.querySelectorAll(".sticker")) {
-    sticker.classList.toggle("on", sticker.contains(seat));
-  }
-}
+export const isOnSticker = (seat: HTMLElement): boolean => skills.contains(seat);
 
 export function clearHere(): void {
   for (const element of document.querySelectorAll(".here")) element.classList.remove("here");

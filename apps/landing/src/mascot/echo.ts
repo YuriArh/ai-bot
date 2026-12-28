@@ -12,20 +12,22 @@ import {
   stillStepLayers,
   stillUrls,
 } from "./poses";
+import { playsSprites, reduceMotion } from "./preferences";
 import {
   clearHere,
   currentSeat,
   find,
   firstSeat,
-  isPinned,
-  markActiveSticker,
+  isOnSticker,
   markHere,
-  placeOnScreen,
+  placeOf,
   poseOf,
   watchSections,
 } from "./seats";
+import { areStacked, runTour, watchPointer } from "./stickers";
 
 const FADE_MS = 220;
+const STACKED_DWELL_MS = 150;
 const POSE_STARTS_BEFORE_JUMP_SECONDS = 0.06;
 const MAX_FRAME_SECONDS = 1 / 30;
 
@@ -41,17 +43,11 @@ function findCanvas(): { echo: HTMLCanvasElement; context: CanvasRenderingContex
 
 const { echo, context } = findCanvas();
 const firstStill = find("#first-still");
-const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const saveData =
-  "connection" in navigator &&
-  (navigator.connection as { saveData?: boolean } | undefined)?.saveData === true;
-const playsSprites = !reduceMotion && !saveData;
-
 const state: {
   seat: HTMLElement;
+  nextSeat: HTMLElement | undefined;
+  dwellTimer: number | undefined;
   crouchPlace: Place;
-  /** The body lives in page coordinates, or in screen coordinates while its seat is pinned. */
-  pinned: boolean;
   body: Body;
   pose: string;
   queue: Step[];
@@ -62,9 +58,10 @@ const state: {
   stillsWanted: string[];
 } = {
   seat: firstSeat,
-  crouchPlace: placeOnScreen(firstSeat),
-  pinned: false,
-  body: bodyAt(placeOnScreen(firstSeat)),
+  nextSeat: undefined,
+  dwellTimer: undefined,
+  crouchPlace: placeOf(firstSeat),
+  body: bodyAt(placeOf(firstSeat)),
   pose: poseOf(firstSeat),
   queue: [],
   step: undefined,
@@ -73,21 +70,6 @@ const state: {
   lastTick: 0,
   stillsWanted: [stillLayer(poseOf(firstSeat)).url],
 };
-
-function placeOf(seat: HTMLElement): Place {
-  const place = placeOnScreen(seat);
-  return state.pinned ? place : { ...place, y: place.y + window.scrollY };
-}
-
-function followPin(): void {
-  const pinned = isPinned(state.seat);
-  if (pinned === state.pinned) return;
-  state.pinned = pinned;
-  const shift = pinned ? -window.scrollY : window.scrollY;
-  state.body.y += shift;
-  state.crouchPlace = { ...state.crouchPlace, y: state.crouchPlace.y + shift };
-  echo.style.position = pinned ? "fixed" : "absolute";
-}
 
 function keepImages(sprites: string[]): void {
   keepDecoded([...state.stillsWanted, ...(playsSprites ? sprites : [])], () => {
@@ -124,7 +106,6 @@ function draw(now = performance.now()): void {
 }
 
 function settle(): void {
-  followPin();
   state.body = bodyAt(placeOf(state.seat));
   markHere(state.seat);
   draw();
@@ -133,7 +114,6 @@ function settle(): void {
 function tick(now: number): void {
   const dt = Math.min(MAX_FRAME_SECONDS, Math.max(0, now - state.lastTick) / 1000);
   state.lastTick = now;
-  followPin();
   const target = placeOf(state.seat);
   if (advance(state.body, state.crouchPlace, target, dt)) markHere(state.seat);
   draw(now);
@@ -170,20 +150,16 @@ function changePose(pose: string): void {
 
 /** A jump from a section scrolled far away starts at the edge of the screen. */
 function startNearScreen(): void {
-  followPin();
-  const { body, pinned } = state;
-  const top = pinned ? 0 : window.scrollY;
+  const { body } = state;
+  const top = window.scrollY;
   const reach = body.size / 2;
   body.y = Math.max(top - reach, Math.min(top + window.innerHeight + reach, body.y));
   state.crouchPlace = { x: body.x, y: body.y, size: body.size };
 }
 
-function goToCurrentSeat(): void {
-  const seat = currentSeat();
-  if (!seat || seat === state.seat) return;
+function goTo(seat: HTMLElement): void {
   state.seat = seat;
   clearHere();
-  markActiveSticker(seat);
   if (reduceMotion) {
     fadeToSeat();
     return;
@@ -194,10 +170,21 @@ function goToCurrentSeat(): void {
   wake();
 }
 
+/** Stacked stickers pass quickly, so the mascot skips the ones that do not stay in the middle. */
+function followSeat(): void {
+  const seat = currentSeat();
+  runTour(!!seat && isOnSticker(seat), followSeat);
+  if (seat === state.nextSeat) return;
+  state.nextSeat = seat;
+  window.clearTimeout(state.dwellTimer);
+  if (!seat || seat === state.seat) return;
+  const dwell = isOnSticker(seat) && areStacked() ? STACKED_DWELL_MS : 0;
+  state.dwellTimer = window.setTimeout(goTo, dwell, seat);
+}
+
 function followScroll(): void {
-  goToCurrentSeat();
+  followSeat();
   if (state.running || state.fading) return;
-  followPin();
   Object.assign(state.body, placeOf(state.seat));
   echo.style.transform = transformOf(state.body);
 }
@@ -224,7 +211,8 @@ function loadRest(): void {
 
 settle();
 void document.fonts.ready.then(followScroll);
-watchSections(goToCurrentSeat);
+watchSections(followSeat);
+watchPointer(followSeat);
 watchScroll();
 if (document.readyState === "complete") loadRest();
 else window.addEventListener("load", loadRest);
