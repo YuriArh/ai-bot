@@ -2,26 +2,27 @@ import { BOT_HANDLE } from "../links";
 import type { Texts } from "./texts";
 
 export const en: Texts = {
-  title: "Echo — what your chat decided and where it was said",
-  description: "Echo remembers what your work chat agreed on and answers questions about it.",
+  title: "AI bot for Telegram groups: what your chat decided — Echo",
+  description:
+    "Echo remembers decisions, tasks and deadlines from the day you add it to a Telegram group, and answers with a quote, author and date.",
   logo: "echo",
   nav: { how: "How it works", storage: "What I keep", openBot: "Open in Telegram" },
   addToGroup: "Add to a group",
-  noAdminRights: "No admin rights needed",
+  addToGroupHint: "No commands, no setup",
   hero: {
-    title: "What your chat decided\u00a0— and\u00a0where it was said",
-    lead: "Echo remembers what your work chat agreed on and answers questions about it.",
+    title: "What your chat decided\u00a0— and\u00a0who said it",
+    lead: "Echo is an AI bot for Telegram groups. Ask what you agreed on, and it answers with a\u00a0quote, author\u00a0and\u00a0date.",
   },
   sample: {
     member: "Kate",
     question: "so when is the release, and who is testing?",
     echo: "Echo",
     answerStart: "The release moved to",
-    answerDate: "Tuesday, January\u00a014",
+    answerDate: "Thursday, January\u00a014",
     answerEnd: "Mark made the call, Sarah is testing.",
     quoteAuthor: "Mark",
     quoteDate: "Jan 9",
-    quote: "Let's move the release to Tuesday the 14th",
+    quote: "Let's move the release to Thursday the 14th, Sarah is testing",
   },
   skills: {
     kicker: "What Echo does",
@@ -30,7 +31,7 @@ export const en: Texts = {
       title: "I'll find it",
       text: "A decision, a deadline or a link from the chat since the day you added me",
     },
-    quote: { title: "I'll quote it", text: "I back up my answer with a quote from the chat" },
+    quote: { title: "I'll quote it", text: "I show who said it and when" },
     remember: {
       title: "I'll remember",
       text: "Decisions, tasks and who is responsible for what, no commands or tags",
@@ -40,8 +41,8 @@ export const en: Texts = {
     kicker: "How it works",
     title: "Three steps, no setup",
     steps: [
-      { title: "Add me to a group", text: "One button, no admin rights needed" },
-      { title: "Chat as usual", text: "I quietly remember what you agree on" },
+      { title: "Add me to a group", text: "Tap the button and pick a group" },
+      { title: "Chat as usual", text: "I save messages so I can answer later" },
       { title: "Ask me", text: `Type ${BOT_HANDLE} and your question` },
     ],
   },
@@ -55,18 +56,20 @@ export const en: Texts = {
       },
       {
         title: "Models don't train on your chat",
-        text: "Providers neither store nor use your messages",
+        text: "Model providers don't store your messages or train on them",
       },
       { title: "Remove me and the data goes too", text: "7 days after I leave the group" },
-      { title: "No admin rights needed", text: "I read and reply like a regular member" },
+      {
+        title: "I keep text for 12 months",
+        text: "Messages that decisions rest on stay longer",
+      },
     ],
   },
   cta: {
     verb: "Add",
     nameStem: "Ech",
     nameLastLetter: "o",
-    rest: "to your\u00a0work\u00a0chat",
-    limit: "100 questions per group per month",
+    rest: "to\u00a0your\u00a0chat",
+    text: "I'll quote who said it and when",
   },
-  mainButtonHint: "No admin rights needed · 100 questions per group a month",
 };

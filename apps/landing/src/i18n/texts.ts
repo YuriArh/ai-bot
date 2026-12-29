@@ -14,7 +14,7 @@ export interface Texts {
   logo: string;
   nav: { how: string; storage: string; openBot: string };
   addToGroup: string;
-  noAdminRights: string;
+  addToGroupHint: string;
   hero: { title: string; lead: string };
   sample: {
     member: string;
@@ -30,8 +30,7 @@ export interface Texts {
   skills: { kicker: string; title: string; find: Item; quote: Item; remember: Item };
   how: { kicker: string; title: string; steps: Item[] };
   storage: { kicker: string; title: string; facts: Item[] };
-  cta: { verb: string; nameStem: string; nameLastLetter: string; rest: string; limit: string };
-  mainButtonHint: string;
+  cta: { verb: string; nameStem: string; nameLastLetter: string; rest: string; text: string };
 }
 
 export const TEXTS: Record<Locale, Texts> = { en, ru };

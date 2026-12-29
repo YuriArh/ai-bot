@@ -9,7 +9,7 @@ interface Props {
 }
 
 const { locale } = Astro.props;
-const { logo, nav, addToGroup, noAdminRights, hero, sample } = TEXTS[locale];
+const { logo, nav, addToGroup, addToGroupHint, hero, sample } = TEXTS[locale];
 const other =
   locale === "en"
     ? { locale: "ru" as const, code: "RU", label: "RU, русская версия" }
@@ -40,7 +40,7 @@ const other =
       <p class="muted">{hero.lead}</p>
       <div class="hero-actions">
         <a class="btn" href={ADD_TO_GROUP}>{addToGroup}</a>
-        <span class="muted">{noAdminRights}</span>
+        <span class="muted">{addToGroupHint}</span>
       </div>
     </div>
     <div class="seat" data-pose="hello">
