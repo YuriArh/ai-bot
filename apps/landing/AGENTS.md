@@ -1,6 +1,6 @@
 # Astro landing (apps/landing)
 
-Astro 7, static build. The design is approved: `design/README.md`; the reference page is `design/landing/index.html`, and where a mockup disagrees with it, the reference wins.
+Astro 7, static build. The design is approved: `design/README.md`; the page itself is the source of truth, and where a mockup disagrees with it, the page wins.
 
 - Values (colors, fonts, sizes) come only from `design/tokens.css`, primitives from `design/kit.css`; `src/layouts/Base.astro` imports both as they are, never a copy.
 - Fonts are local through `@fontsource` (Cyrillic + Latin subsets), no Google Fonts.
@@ -23,5 +23,5 @@ Astro 7, static build. The design is approved: `design/README.md`; the reference
 
 - `pnpm check` and `pnpm build:landing` pass; neither sees the layout.
 - `pnpm lighthouse:landing` passes (thresholds in `lighthouserc.json`). Run it at the end of a stage with nothing heavy running beside it: load distorts the performance score.
-- Both languages are compared in a browser with the reference at 1440 and 390 px, including `prefers-reduced-motion`. The reference is in Russian only: in English check that nothing overflows.
+- Both languages are checked in a browser at 1440 and 390 px, including `prefers-reduced-motion`: nothing overflows, and the layout matches `design/README.md`.
 - The mascot weight stays within the budget in `design/README.md`.

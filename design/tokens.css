@@ -79,5 +79,14 @@
     --radius-panel: 30px;
 
     --layout-wrap: calc(100vw - 40px);
+    --height-pinned-button: calc(104px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 760px) and (max-height: 739px) {
+  :root {
+    --text-hero: 30px;
+    --text-lead: 15px;
+    --height-pinned-button: calc(82px + env(safe-area-inset-bottom));
   }
 }

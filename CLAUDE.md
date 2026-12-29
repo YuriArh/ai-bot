@@ -32,7 +32,7 @@ Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/ai_chat?sslmode=disabl
 - pnpm workspace with Turborepo (D42, `turbo.json`): `typecheck`, `test` and `dev` of the packages run through `turbo run` (cached, parallel; a `transit` task carries a change in a package to the packages that depend on it); Biome, the hook test and `db:*` stay root scripts. A test input outside its package must be listed in the task's `inputs`, or the cache goes stale.
 - Packages (D43, ADR-0013); dependencies point inward:
   - `apps/server`: Hono HTTP + grammY bot + timers, one process; the composition root. Later `apps/miniapp` (React + Vite, phase 3).
-  - `apps/landing` (`@ai-chat/landing`): the «Эхо» landing, Astro 7, static; built from `design/` (tokens, kit, reference page). Independent of the other packages.
+  - `apps/landing` (`@ai-chat/landing`): the «Эхо» landing, Astro 7, static; built from `design/` (tokens, kit, mascot renders). Independent of the other packages.
   - `packages/domain` (`@ai-chat/domain`): types, rules and use cases, pure; one folder per context (`ingest/`, `labeling/`; answering next). Fake Telegram updates: `@ai-chat/domain/testing`.
   - `packages/db` (`@ai-chat/db`): the only code that touches the database (schema, `createDb` with `forGroup`/`system`, migrator, `migrations/`); implements the domain's store interfaces. Test databases: `@ai-chat/db/testing`.
   - `packages/llm` (`@ai-chat/llm`): the only code that imports the AI SDK and OpenRouter; implements the domain's model interfaces with the privacy routing flags on every request.

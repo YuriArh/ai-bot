@@ -9,7 +9,7 @@ interface Props {
 }
 
 const { locale } = Astro.props;
-const { logo, nav, addToGroup, noAdminRights, hero, sample } = TEXTS[locale];
+const { logo, nav, addToGroup, addToGroupHint, hero, sample } = TEXTS[locale];
 const other =
   locale === "en"
     ? { locale: "ru" as const, code: "RU", label: "RU, русская версия" }
@@ -35,25 +35,27 @@ const other =
         <a class="btn sm" href={OPEN_BOT}>{nav.openBot}</a>
       </span>
     </nav>
+    <div class="mascot-room">
+      <div class="seat" data-pose="hello">
+        <Image
+          id="first-still"
+          src={hello}
+          alt=""
+          format="avif"
+          widths={[320, 600, 800]}
+          sizes="(max-width: 760px) 390px, min(760px, 61.8vw)"
+          loading="eager"
+          fetchpriority="high"
+        />
+      </div>
+    </div>
     <div class="hero-copy content">
       <h1 class="display">{hero.title}</h1>
       <p class="muted">{hero.lead}</p>
       <div class="hero-actions">
         <a class="btn" href={ADD_TO_GROUP}>{addToGroup}</a>
-        <span class="muted">{noAdminRights}</span>
+        <span class="muted">{addToGroupHint}</span>
       </div>
-    </div>
-    <div class="seat" data-pose="hello">
-      <Image
-        id="first-still"
-        src={hello}
-        alt=""
-        format="avif"
-        widths={[320, 600, 800]}
-        sizes="(max-width: 760px) 300px, min(760px, 61.8vw)"
-        loading="eager"
-        fetchpriority="high"
-      />
     </div>
     <div class="bubble from-member">
       <b class="who">{sample.member}</b>
@@ -137,6 +139,9 @@ const other =
     margin-top: 6px;
     font-size: var(--text-small);
   }
+  .mascot-room {
+    display: contents;
+  }
   .seat {
     position: absolute;
     right: -90px;
@@ -175,20 +180,33 @@ const other =
     }
     .hero {
       min-height: 0;
-      padding-bottom: 40px;
+    }
+    .wrap {
+      min-height: calc(100svh - var(--height-pinned-button));
+      padding-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+    }
+    .mascot-room {
+      display: block;
+      position: relative;
+      container-type: size;
+      flex: 1 0 110px;
+      max-height: 300px;
     }
     .seat {
       left: 50%;
       right: auto;
-      top: 52px;
-      width: 300px;
-      height: 300px;
-      margin-left: -150px;
+      top: auto;
+      bottom: -2cqh;
+      width: 130cqh;
+      height: 130cqh;
+      margin-left: -65cqh;
     }
     .hero-copy {
       width: auto;
-      padding-top: 300px;
-      gap: 16px;
+      padding-top: 0;
+      gap: 12px;
     }
     .hero-copy h1 {
       line-height: 1.08;
@@ -202,7 +220,27 @@ const other =
       right: auto;
       top: auto;
       width: auto;
-      margin-top: 22px;
+      margin-top: 14px;
+    }
+  }
+  @media (max-width: 760px) and (max-height: 739px) {
+    .nav {
+      height: 56px;
+    }
+    .hero-copy {
+      gap: 8px;
+    }
+    .hero-copy p {
+      line-height: 1.4;
+    }
+    .from-echo {
+      margin-top: 10px;
+      gap: 8px;
+    }
+  }
+  @media (max-width: 760px) and (max-height: 619px) {
+    .hero-copy p {
+      display: none;
     }
   }
   @media (max-width: 360px) {

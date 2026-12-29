@@ -20,7 +20,7 @@ const { cta, addToGroup } = TEXTS[Astro.props.locale];
         data-dy="-0.07"></span></span
     >{" "}{cta.rest}
   </h2>
-  <p class="muted content">{cta.limit}</p>
+  <p class="muted content">{cta.text}</p>
   <a class="btn content" href={ADD_TO_GROUP}>{addToGroup}</a>
 </section>
 
@@ -57,7 +57,7 @@ const { cta, addToGroup } = TEXTS[Astro.props.locale];
     display: inline-block;
     width: 1.05em;
     height: 0.74em;
-    margin: 0 0.06em 0 0.02em;
+    margin: 0 0.3em 0 0.02em;
     vertical-align: -0.04em;
   }
   @media (max-width: 760px) {
@@ -69,6 +69,9 @@ const { cta, addToGroup } = TEXTS[Astro.props.locale];
       white-space: normal;
       line-height: 1.4;
       margin-bottom: 18px;
+    }
+    .seat {
+      margin-right: 0.06em;
     }
     .btn {
       display: none;
