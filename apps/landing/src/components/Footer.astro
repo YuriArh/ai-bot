@@ -54,4 +54,9 @@ const { logo, addToGroup, addToGroupHint } = TEXTS[Astro.props.locale];
       font-size: var(--text-hint);
     }
   }
+  @media (max-width: 760px) and (max-height: 739px) {
+    small {
+      display: none;
+    }
+  }
 </style>

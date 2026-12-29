@@ -22,7 +22,7 @@ export const en: Texts = {
     answerEnd: "Mark made the call, Sarah is testing.",
     quoteAuthor: "Mark",
     quoteDate: "Jan 9",
-    quote: "Let's move the release to Thursday the 14th, Sarah is testing",
+    quote: "Moving the release to Thursday the 14th, Sarah is testing",
   },
   skills: {
     kicker: "What Echo does",
