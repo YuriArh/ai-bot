@@ -34,7 +34,7 @@ export {
 export {
   KNOWLEDGE_NOTE,
   messageLink,
-  NOT_FOUND_TEXT,
+  NOT_FOUND_TEXTS,
   renderAnswer,
   TELEGRAM_TEXT,
 } from "./answering/reply.ts";

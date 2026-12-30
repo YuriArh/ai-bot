@@ -1,4 +1,4 @@
-import { FAILED_TEXT, type LabelingAnswer, NOT_FOUND_TEXT } from "@ai-chat/domain";
+import { FAILED_TEXT, type LabelingAnswer, NOT_FOUND_TEXTS } from "@ai-chat/domain";
 import { botMembership, textMessage } from "@ai-chat/domain/testing";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { botInfo } from "../testing/bot-info.ts";
@@ -141,7 +141,7 @@ describe("what the models answer", () => {
     world = await startWorld({ at: t0, models: { answer: () => ({ content: "Не знаю" }) } });
     await world.post(join());
     await world.post(say("@dev_bot что решили?"));
-    expect(replyTexts()).toEqual([NOT_FOUND_TEXT]);
+    expect(replyTexts()).toEqual([expect.toBeOneOf(NOT_FOUND_TEXTS)]);
     expect(await costUsd()).toBeCloseTo(0.001, 6);
   });
 
