@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "landing": {
+      "root": "apps/landing",
+      "framework": "astro"
+    },
+    "server": {
+      "root": ".",
+      "runtime": "container",
+      "entrypoint": "apps/server/Dockerfile"
+    }
+  },
+  "rewrites": [
+    { "source": "/telegram/(.*)", "destination": { "service": "server" } },
+    { "source": "/health", "destination": { "service": "server" } },
+    { "source": "/(.*)", "destination": { "service": "landing" } }
+  ]
+}
