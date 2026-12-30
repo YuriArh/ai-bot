@@ -14,6 +14,7 @@
     "check": "pnpm typecheck && pnpm lint && pnpm deadcode && pnpm duplicates && pnpm test",
     "dev": "turbo run dev --filter=@ai-chat/server",
     "dev:landing": "turbo run dev --filter=@ai-chat/landing",
+    "build": "turbo run build",
     "build:landing": "turbo run build --filter=@ai-chat/landing",
     "lighthouse:landing": "pnpm build:landing && pnpm --filter @ai-chat/landing run lighthouse",
     "format": "biome check --write .",
@@ -31,6 +32,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@hono/cli": "1.0.1",
+    "@neon/config": "^1.20.1",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "5.1.2",
     "jscpd": "^5.4.4",

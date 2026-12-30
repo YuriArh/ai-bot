@@ -194,6 +194,9 @@ importers:
       '@hono/cli':
         specifier: 1.0.1
         version: 1.0.1(@types/node@26.6.12)
+      '@neon/config':
+        specifier: ^1.20.1
+        version: 1.20.1
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -263,7 +266,7 @@ importers:
         version: 2.1.13(hono@5.0.3)
       grammy:
         specifier: ^1.48.0
-        version: 1.48.0
+        version: 1.48.0(supports-color@7.2.0)
       hono:
         specifier: ^5.0.3
         version: 5.0.3
@@ -1437,6 +1440,14 @@ packages:
     peerDependencies:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3 || 2.0.0-beta.4 || 2.0.0-beta.5 || 2.0.0-beta.6 || 2.0.0-rc.1
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3 || 2.0.0-beta.4 || 2.0.0-beta.5 || 2.0.0-beta.6 || 2.0.0-rc.1
+
+  '@neon/config@1.20.1':
+    resolution: {integrity: sha512-nf5MOkYdQiltEkZ5rHsj90a7zWbPCwjZi7JNgki/DdIRODgdDVO1o5zr3hDKZu5NC+nbl7wKRVtfYA9uTEU13g==}
+    engines: {node: '>=20.19.0'}
+
+  '@neon/sdk@8.0.2':
+    resolution: {integrity: sha512-vkvxROBXgTs+WNQwnnep1oJ3fnFoqC6uX6DOKmg1Ta6gAOUOyMJavEjxjVl2M7OlrOCZ3v8YXZZf3IhyJr0Xrg==}
+    engines: {node: '>=20.19.0'}
 
   '@openrouter/ai-sdk-provider@3.1.0':
     resolution: {integrity: sha512-BQy1TA9fKrh47s9ivsO6FY5QimN7GUF0i8Qon3pkxQclEgShso0dClpcWn8OIyPLEZZPFaFKgI8TW4S/O0p0Dw==}
@@ -5243,6 +5254,14 @@ snapshots:
       '@tybys/wasm-util': 0.11.3
     optional: true
 
+  '@neon/config@1.20.1':
+    dependencies:
+      '@neon/sdk': 8.0.2
+      jiti: 2.7.0
+      zod: 4.6.7
+
+  '@neon/sdk@8.0.2': {}
+
   '@openrouter/ai-sdk-provider@3.1.0(ai@7.1.15(zod@4.6.7))(zod@4.6.7)':
     dependencies:
       ai: 7.1.15(zod@4.6.7)
@@ -6107,10 +6126,6 @@ snapshots:
     optionalDependencies:
       supports-color: 7.2.0
 
-  debug@4.4.3:
-    dependencies:
-      ms: 2.1.3
-
   debug@4.4.3(supports-color@7.2.0):
     dependencies:
       ms: 2.1.3
@@ -6534,11 +6549,11 @@ snapshots:
 
   graceful-fs@4.2.12: {}
 
-  grammy@1.48.0:
+  grammy@1.48.0(supports-color@7.2.0):
     dependencies:
       '@grammyjs/types': 5.2.0
       abort-controller: 3.0.0
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       node-fetch: 2.7.0
     transitivePeerDependencies:
       - encoding
