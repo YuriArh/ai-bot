@@ -13,9 +13,9 @@ export const QUESTIONS_PER_PERSON = 30;
 export const QUESTIONS_PER_GROUP = 100;
 export const ANSWERING_AT_ONCE = 3;
 
-export const LIMIT_TEXT =
-  "Лимит вопросов в этом месяце исчерпан: 30 на человека и 100 на группу. Он обнулится 1-го числа.";
-export const FAILED_TEXT = "Не получилось ответить. Попробуйте спросить ещё раз позже.";
+export const LIMIT_TEXT = `Я бы ещё поотвечал, но вопросы на этот месяц кончились: у меня их ${QUESTIONS_PER_PERSON} на человека и ${QUESTIONS_PER_GROUP} на группу. 1-го числа продолжим!`;
+export const FAILED_TEXT =
+  "Ой, что-то у меня сломалось, и ответить не вышло. Спросите ещё раз чуть позже.";
 
 // D57: no commands; a mention `@bot …` or a reply to the bot is a question.
 export function questionOf(
@@ -99,7 +99,7 @@ export async function handleQuestion(
       for (const u of error.usage) await questions.recordUsage(q.groupId, u, now());
     }
   }
-  const text = answer ? await withLimitNote(deps.store(q.groupId), answer, now()) : FAILED_TEXT;
+  const text = answer ? await replyText(deps, q, answer) : FAILED_TEXT;
   await questions.sending(q.id, text);
   try {
     await deps.reply(q.tgChatId, q.msgId, text);
@@ -116,9 +116,11 @@ export async function handleQuestion(
   return answer.kind;
 }
 
-async function withLimitNote(store: AnsweringStore, a: Answer, now: Date): Promise<string> {
-  if (!isOverLabelingLimit(await store.labeledThisMonth(now))) return renderAnswer(a, now);
-  return renderAnswer(a, now, `\n\n${LABELING_LIMIT_NOTE}`);
+async function replyText(deps: AnswerDeps, q: Question, a: Answer): Promise<string> {
+  const now = deps.now();
+  const overLimit = isOverLabelingLimit(await deps.store(q.groupId).labeledThisMonth(now));
+  const note = overLimit ? `\n\n${LABELING_LIMIT_NOTE}` : "";
+  return renderAnswer(a, { now, questionId: q.id, note });
 }
 
 export class AnswerQueue {

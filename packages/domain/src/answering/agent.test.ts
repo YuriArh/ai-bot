@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { GroupId } from "../ingest/ids.ts";
 import type { Embedder } from "../labeling/embed.ts";
 import { type AgentTool, type AnswerModel, answerQuestion, MAX_TOOL_CALLS } from "./agent.ts";
-import { messageLink, NOT_FOUND_TEXT, renderAnswer, TELEGRAM_TEXT } from "./reply.ts";
+import { messageLink, renderAnswer, TELEGRAM_TEXT } from "./reply.ts";
 import type { AnsweringStore, MessageRow, SourceRow } from "./store.ts";
 import { type SqlRunner, TOOL_CHARS } from "./tools.ts";
 
@@ -101,7 +101,6 @@ describe("answering a question", () => {
       scripted([], { kind: "chat", text: "Решили брать у Сидорова.", sources: [3, 999] }),
     );
     expect(r.kind).toBe("not-found");
-    expect(renderAnswer(r, sentAt)).toBe(NOT_FOUND_TEXT);
   });
 
   it("logs no search place for a source another tool showed", async () => {
@@ -209,7 +208,7 @@ describe("the reply", () => {
         sources: [source(2, "берём")],
         counted: false,
       },
-      sentAt,
+      { now: sentAt, questionId: 1 },
     );
     expect(text).toBe("Да.\n\n— Аня, 20 дек: «берём»");
   });
@@ -218,7 +217,7 @@ describe("the reply", () => {
     const old = { ...source(2, "б".repeat(100)), sentAt: new Date("2025-03-01T08:00:00Z") };
     const text = renderAnswer(
       { kind: "answer", text: "Да.", sources: [old], counted: false },
-      sentAt,
+      { now: sentAt, questionId: 1 },
     );
     expect(text).toBe(`Да.\n\n— Аня, 1 мар 2025: «${"б".repeat(60)}…»`);
   });
@@ -238,7 +237,7 @@ describe("the reply", () => {
         sources: [source(2, "берём")],
         counted: false,
       },
-      sentAt,
+      { now: sentAt, questionId: 1 },
     );
     expect(text.length).toBeLessThanOrEqual(TELEGRAM_TEXT);
     expect(text).toMatch(/«берём»$/);
@@ -247,8 +246,7 @@ describe("the reply", () => {
   it("keeps a note under the sources whole when the text is cut", () => {
     const text = renderAnswer(
       { kind: "answer", text: "а".repeat(5000), sources: [source(2, "берём")], counted: false },
-      sentAt,
-      "\n\nnote",
+      { now: sentAt, questionId: 1, note: "\n\nnote" },
     );
     expect(text.length).toBeLessThanOrEqual(TELEGRAM_TEXT);
     expect(text).toMatch(/«берём»\n\nnote$/);

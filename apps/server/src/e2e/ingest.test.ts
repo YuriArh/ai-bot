@@ -51,6 +51,7 @@ describe("updates from Telegram", () => {
       { method: "sendMessage", payload: { chat_id: -4001, text: noticeText("dev_bot") } },
     ]);
     expect(noticeText("dev_bot")).toContain("@dev_bot");
+    expect(noticeText("dev_bot")).toContain("я Эхо");
     expect(noticeText("dev_bot")).not.toMatch(/личк/);
   });
 

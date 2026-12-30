@@ -3,9 +3,13 @@ import type { SourceRow } from "./store.ts";
 
 export const TELEGRAM_TEXT = 4_096;
 /** D51. */
-export const NOT_FOUND_TEXT = "Не нашёл этого в чате 🤔";
+export const NOT_FOUND_TEXTS = [
+  "Не нашёл этого в чате 🤔 Попробуйте спросить другими словами?",
+  "Хм, ответа в чате не нашёл. Подскажите, кто об этом писал или когда, и я поищу ещё.",
+  "Тут я пас: не нашёл в чате, на что опереться, а выдумывать не буду.",
+] as const;
 /** D58: an answer from general knowledge is never passed off as the chat. */
-export const KNOWLEDGE_NOTE = "(это из общих знаний, не из переписки)";
+export const KNOWLEDGE_NOTE = "(это я знаю сам, не из вашей переписки)";
 const QUOTE_CHARS = 60;
 const MONTHS = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
 
@@ -35,11 +39,20 @@ function fit(text: string, tail: string): string {
   return `${text.length > room ? `${text.slice(0, room - 1)}…` : text}${tail}`;
 }
 
+function notFoundText(questionId: number): string {
+  return NOT_FOUND_TEXTS[questionId % NOT_FOUND_TEXTS.length] ?? NOT_FOUND_TEXTS[0];
+}
+
+type RenderContext = { now: Date; questionId: number; note?: string };
+
 /** D58: `note` goes last and is never cut. */
-export function renderAnswer(a: AnswerReply, now: Date, note = ""): string {
+export function renderAnswer(
+  a: AnswerReply,
+  { now, questionId, note = "" }: RenderContext,
+): string {
   switch (a.kind) {
     case "not-found":
-      return `${NOT_FOUND_TEXT}${note}`;
+      return `${notFoundText(questionId)}${note}`;
     case "talk":
       return fit(a.text, note);
     case "knowledge":
